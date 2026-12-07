@@ -14,7 +14,8 @@ from pathlib import Path
 
 from .core.history_import import (
     ProjectIdentityRegistry, configured_sources, delete_source, discover_histories,
-    import_histories, import_history_archive, save_source, sync_memory_workspace, test_source,
+    SourceOwnerConflict, import_histories, import_history_archive, save_source, sync_memory_workspace,
+    test_source,
 )
 from .core.memory_benchmark import (
     build_scale_dataset, build_stability_dataset, run_memory_benchmark,
@@ -276,16 +277,28 @@ def _memory_bootstrap(args, root: Path, parser) -> None:
 
 def _memory_projects(args, root: Path, parser) -> None:
     from .core.project_integrations import ensure_project_identity
-    current = ensure_project_identity(Path(args.path), aliases=args.alias)
-    print(json.dumps({"ok": True, "current": current,
-                      "projects": ProjectIdentityRegistry().list()}, ensure_ascii=False, indent=2))
+    current = ensure_project_identity(Path(args.path), aliases=args.alias, separate=args.separate)
+    registry = ProjectIdentityRegistry()
+    result = {"ok": True, "current": current, "projects": registry.list()}
+    if nested := registry.nested():
+        result["nested_paths"] = nested
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 def _memory_sources(args, root: Path, parser) -> None:
     if args.action == "add":
         if not args.provider or not args.source:
             raise SystemExit("sources add requiere --provider y --source")
-        saved = save_source(args.provider, args.source, label=args.label, project_path=args.workspace,
-                            agent_id=args.agent_id)
+        try:
+            saved = save_source(args.provider, args.source, label=args.label, project_path=args.workspace,
+                                agent_id=args.agent_id, move=args.move)
+        except SourceOwnerConflict as conflict:
+            # The sessions that would change project are what the user has to weigh before --move.
+            affected = test_source(conflict.provider, conflict.source)
+            print(json.dumps({"ok": False, "error": str(conflict), "code": "source_owner_conflict",
+                              "previous_owner": conflict.previous, "requested_owner": conflict.requested,
+                              "sessions_affected": affected.get("sessions", 0)},
+                             ensure_ascii=False, indent=2))
+            raise SystemExit(1)
         print(json.dumps({"ok": True, "saved": saved}, ensure_ascii=False, indent=2))
     elif args.action == "remove":
         if not args.provider or not args.source: raise SystemExit("sources remove requiere --provider y --source")

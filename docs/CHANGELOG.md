@@ -5,6 +5,20 @@ compatibles con PEP 440.
 
 ## [Sin publicar]
 
+### Corregido
+
+- Un espacio de memoria usa el mismo almacén con o sin `GRAPHTYN_HOME`. Antes, un servicio con
+  la variable y un hook sin ella podían escribir en almacenes distintos del mismo proyecto. Ahora
+  un almacén existente siempre gana y la variable solo decide dónde se crea uno nuevo.
+- `memory sources add` ya no le quita una fuente a su dueño en silencio. Cambiar su proyecto o
+  agente falla con `source_owner_conflict`, que muestra el dueño anterior y las sesiones
+  afectadas; `--move` lo permite. `setup` conserva el dueño de las fuentes ya configuradas y el
+  dashboard pide confirmación.
+- Una subcarpeta registrada dentro de otro proyecto del mismo repositorio recibe su propia
+  identidad en vez de fusionarse con la raíz, y una sesión pertenece al proyecto registrado más
+  profundo que contiene su carpeta. `memory projects --separate` separa una subcarpeta que una
+  versión anterior ya había fusionado, y `memory projects` las lista en `nested_paths`.
+
 ## [0.14.0] - 2026-11-17
 
 Validación de la versión: `docs/release-validation-0.14.0.md`.

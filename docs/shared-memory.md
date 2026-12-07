@@ -336,6 +336,14 @@ Las fechas originales se conservan separadas de la fecha de ingesta.
 Cuando cambió la ruta del proyecto, `memory projects --path . --alias
 /ruta/histórica` registra la equivalencia explícita antes de importar; una ruta
 desconocida permanece ambigua y nunca se mezcla automáticamente.
+Una sesión iniciada en una subcarpeta pertenece al proyecto registrado más
+profundo que la contiene, sin cruzar a otro checkout de Git. Una subcarpeta
+registrada dentro de otro proyecto (por ejemplo un agente en
+`data/workspace/story` de un repositorio) recibe su propia identidad aunque
+comparta el remoto; los clones del mismo remoto en otras rutas siguen
+compartiendo una sola. Si una versión anterior ya fusionó la subcarpeta con la
+raíz, `memory projects` la lista en `nested_paths`, y
+`memory projects --path <subcarpeta> --separate` la separa sin tocar la raíz.
 Registrar una carpeta crea el espacio de memoria, pero no importa historiales
 antiguos sin consentimiento: usa **Previsualizar** y después **Importar con
 consentimiento**. Para sincronizar cambios nuevos, **Actualizar memoria** ejecuta
@@ -413,12 +421,20 @@ Asocia una fuente a un cerebro con `graphtyn memory sources add --workspace
 sincronizar un cerebro; una fuente raíz que contiene varios agentes debe
 apuntar a la subcarpeta de uno de ellos (por ejemplo `agents/main` o
 `agents/career`). Las fuentes sin asociación o sin propietario se pueden
-previsualizar, pero no se enrutan automáticamente a ningún espacio. CLI y dashboard deben usar el
-mismo `GRAPHTYN_HOME`; compruébalo desde CLI con `graphtyn memory status
---path /ruta/al/espacio` y desde `GET /api/memory/status?path=...`. El campo
-`db` debe ser idéntico. Sin `GRAPHTYN_HOME`, si aparecen una base local y otra
-central, la operación se detiene con conflicto en vez de escoger una
-silenciosamente. La variable explícita define el almacén central.
+previsualizar, pero no se enrutan automáticamente a ningún espacio. Una fuente
+guardada tiene un solo dueño: volver a guardarla para otro proyecto o agente
+falla con `source_owner_conflict`, muestra el dueño anterior y cuántas sesiones
+cambiarían de proyecto, y no modifica nada. Repite con `--move` solo si el
+cambio es intencional; el dashboard pide confirmación.
+
+Un espacio usa siempre el mismo almacén, con o sin `GRAPHTYN_HOME`: si ya existe
+`.graphtyn/memory-v2.db` en el espacio o un almacén central, se usa ese. La
+variable solo decide dónde se crea un almacén nuevo (en el directorio central) y
+hace ignorar un almacén local de solo lectura. Si aparecen los dos, Graphtyn los
+consolida en el mayor y conserva el otro como copia `.consolidated-*`; si la
+consolidación falla, la operación se detiene con conflicto en vez de escoger uno.
+Compruébalo con `graphtyn memory status --path /ruta/al/espacio` y
+`GET /api/memory/status?path=...`: el campo `db` debe ser idéntico.
 
 El propietario también se aplica a `memory_context`, `memory_search`, `memory_topics`,
 `memory_topic`, `memory_node`, las ventanas de mensajes y ambos grafos. Una

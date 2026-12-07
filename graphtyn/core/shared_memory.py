@@ -474,43 +474,53 @@ def _store_record_count(db_path: Path) -> int:
         return 0
 
 
+def _writable_store(db_path: Path) -> bool:
+    return os.access(db_path, os.W_OK) and os.access(db_path.parent, os.W_OK)
+
+
 def _resolve_store_path(workspace: str | Path, *, create: bool) -> Path:
+    """The one store of a workspace, chosen the same way with or without ``GRAPHTYN_HOME``.
+
+    An existing store always wins, so a service started with the variable and a hook started without it
+    share the workspace's memory. The variable only decides where a new store is created; a read-only
+    workspace store is ignored under it, since such a deployment cannot write next to the code.
+    """
     ws = Path(workspace).expanduser().resolve()
     local = ws / ".graphtyn" / "memory-v2.db"
     central = project_store_dir(data_home(), ws, create=False) / "memory-v2.db"
-    if os.environ.get("GRAPHTYN_HOME"):
-        selected = central
-    else:
-        present = [candidate for candidate in (local, central) if candidate.is_file()]
-        if len(present) > 1 and present[0].resolve() != present[1].resolve():
-            # Auto-consolidate: merge the smaller store into the larger one
-            count_0 = _store_record_count(present[0])
-            count_1 = _store_record_count(present[1])
-            if count_0 >= count_1:
-                primary, secondary = present[0], present[1]
-            else:
-                primary, secondary = present[1], present[0]
-            try:
-                _auto_consolidate_stores(primary, secondary)
-                selected = primary
-            except Exception:
-                raise MemoryStoreConflictError(
-                    "hay dos almacenes de memoria para este espacio y la consolidación "
-                    "automática falló; configura GRAPHTYN_HOME explícitamente o conserva "
-                    "un único memory-v2.db antes de continuar"
-                )
-        elif present:
-            selected = present[0]
-        elif create:
-            try:
-                local.parent.mkdir(parents=True, exist_ok=True)
-                probe = local.parent / ".memory-write-test"
-                probe.touch(); probe.unlink()
-                selected = local
-            except OSError:
-                selected = central
+    explicit_home = bool(os.environ.get("GRAPHTYN_HOME"))
+    present = [candidate for candidate in (local, central) if candidate.is_file()
+               and not (explicit_home and candidate == local and not _writable_store(candidate))]
+    if len(present) > 1 and present[0].resolve() != present[1].resolve():
+        # Auto-consolidate: merge the smaller store into the larger one
+        count_0 = _store_record_count(present[0])
+        count_1 = _store_record_count(present[1])
+        if count_0 >= count_1:
+            primary, secondary = present[0], present[1]
         else:
+            primary, secondary = present[1], present[0]
+        try:
+            _auto_consolidate_stores(primary, secondary)
+            selected = primary
+        except Exception:
+            raise MemoryStoreConflictError(
+                "hay dos almacenes de memoria para este espacio y la consolidación "
+                "automática falló; conserva un único memory-v2.db antes de continuar"
+            )
+    elif present:
+        selected = present[0]
+    elif explicit_home:
+        selected = central
+    elif create:
+        try:
+            local.parent.mkdir(parents=True, exist_ok=True)
+            probe = local.parent / ".memory-write-test"
+            probe.touch(); probe.unlink()
             selected = local
+        except OSError:
+            selected = central
+    else:
+        selected = local
     if create:
         selected.parent.mkdir(parents=True, exist_ok=True)
     return selected

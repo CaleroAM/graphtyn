@@ -53,30 +53,48 @@ def is_path_hint(hint: str) -> bool:
             or PureWindowsPath(hint).is_absolute())
 
 
+def _is_checkout(folder: Path) -> bool:
+    try:
+        return (folder / ".git").exists()
+    except OSError:
+        return False
+
+
 class ProjectHints:
-    """Registered projects by exact path and by name, memoized for one import."""
+    """Registered projects by path and by name, memoized for one import."""
 
     def __init__(self, registry: Any) -> None:
         self._registry = registry
         self._owners: dict[str, dict[str, Any]] | None = None
-        self._paths: dict[str, str] = {}
+        self._matches: dict[str, dict[str, Any] | None] = {}
         self._names: dict[str, dict[str, Any] | None] = {}
 
     def path_owner(self, hint: str) -> dict[str, Any] | None:
-        """The first registered project with this exact path, after resolving both sides."""
-        if hint not in self._paths:
-            try:
-                self._paths[hint] = str(Path(hint).expanduser().resolve())
-            except (OSError, RuntimeError, ValueError):
-                self._paths[hint] = ""
-        if not self._paths[hint]:
+        """The project registered at this path or at its closest registered ancestor.
+
+        The deepest registered folder wins, so a session in a registered subproject belongs to it and
+        one elsewhere in the checkout belongs to the root. The walk stops at another Git checkout: a
+        nested repository is a different project even if it was never registered.
+        """
+        if hint in self._matches:
+            return self._matches[hint]
+        try:
+            resolved = Path(hint).expanduser().resolve()
+        except (OSError, RuntimeError, ValueError):
+            self._matches[hint] = None
             return None
         if self._owners is None:
             self._owners = {}
             for item in self._registry.list():
                 for value in item.get("paths", []):
                     self._owners.setdefault(str(Path(value).expanduser().resolve()), item)
-        return self._owners.get(self._paths[hint])
+        owner = None
+        for folder in (resolved, *resolved.parents):
+            owner = self._owners.get(str(folder))
+            if owner is not None or _is_checkout(folder):
+                break
+        self._matches[hint] = owner
+        return owner
 
     def named(self, hint: str) -> dict[str, Any] | None:
         if hint not in self._names:
