@@ -31,8 +31,10 @@ propuesta; coordina la divulgación antes de publicar detalles.
   explícitas y exactas. Un espacio sin propietarios no permite escribir y sólo
   devuelve catálogos vacíos.
 - Si coexisten una base local y una central para el mismo espacio, Graphtyn
-  devuelve un conflicto; configura `GRAPHTYN_HOME` de forma consistente o
-  resuelve la copia antes de importar, buscar o restaurar.
+  las consolida y guarda la menor como copia `.consolidated-*`; si no puede,
+  devuelve un conflicto y no elige ninguna antes de importar, buscar o restaurar.
+- Cambiar el proyecto o agente dueño de una fuente de historial requiere
+  `--move`: sin él, Graphtyn rechaza el cambio y no reenruta sus sesiones.
 - La restauración de backup requiere que no haya operaciones activas en clientes
   Graphtyn actualizados. Se conserva una copia de seguridad y SQLite aplica la
   restauración con su API de backup, respetando WAL.

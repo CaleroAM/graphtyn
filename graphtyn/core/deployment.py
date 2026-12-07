@@ -10,11 +10,20 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
-from .history_import import default_sources, save_source
+from .history_import import SourceOwnerConflict, default_sources, save_source
 from .memory_scope import ensure_project_memory_scope
 from .storage import data_home, secure_private_file, unsafe_project_root
 
 DASHBOARD_URL = "http://127.0.0.1:9210"
+
+
+def _save_discovered_source(row: dict[str, Any]) -> dict[str, Any]:
+    """Register a discovered source without taking it from the project or agent that owns it."""
+    try:
+        return save_source(row["provider"], row["source"], label="setup discovery")
+    except SourceOwnerConflict as conflict:
+        return {"provider": conflict.provider, "source": conflict.source, **conflict.previous,
+                "kept_owner": True}
 
 
 def initialize_project(project: Path) -> dict[str, Any]:
@@ -93,7 +102,7 @@ def apply_setup(project: Path, *, agents: list[str], sources: list[dict[str, str
                     if memory_enabled else None)
     resolved_profile = resolve_tool_profile(project, tool_profile, memory_enabled=memory_enabled)
     installed = install_agent(project, agents, tool_profile=resolved_profile) if agents else []
-    configured = [save_source(row["provider"], row["source"], label="setup discovery") for row in sources]
+    configured = [_save_discovered_source(row) for row in sources]
     token_file = None
     if create_token:
         token_file = data_home() / "memory-tokens.json"
