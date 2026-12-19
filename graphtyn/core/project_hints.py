@@ -53,9 +53,11 @@ def is_path_hint(hint: str) -> bool:
             or PureWindowsPath(hint).is_absolute())
 
 
-def _is_checkout(folder: Path) -> bool:
+def _owns_itself(folder: Path) -> bool:
+    """A Git checkout or a folder with its own Graphtyn space: a parent project must not absorb it."""
     try:
-        return (folder / ".git").exists()
+        return ((folder / ".git").exists() or (folder / ".graphtyn" / "graphtyn.json").is_file()
+                or (folder / ".graphtyn" / "memory-v2.db").is_file())
     except OSError:
         return False
 
@@ -73,8 +75,9 @@ class ProjectHints:
         """The project registered at this path or at its closest registered ancestor.
 
         The deepest registered folder wins, so a session in a registered subproject belongs to it and
-        one elsewhere in the checkout belongs to the root. The walk stops at another Git checkout: a
-        nested repository is a different project even if it was never registered.
+        one elsewhere in the checkout belongs to the root. The walk stops at another Git checkout or at
+        a folder with its own Graphtyn metadata or memory store: those are separate spaces even before
+        they are registered, so their sessions stay unassigned instead of landing in the parent.
         """
         if hint in self._matches:
             return self._matches[hint]
@@ -91,7 +94,7 @@ class ProjectHints:
         owner = None
         for folder in (resolved, *resolved.parents):
             owner = self._owners.get(str(folder))
-            if owner is not None or _is_checkout(folder):
+            if owner is not None or _owns_itself(folder):
                 break
         self._matches[hint] = owner
         return owner

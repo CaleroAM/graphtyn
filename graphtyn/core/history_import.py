@@ -152,10 +152,27 @@ class SourceOwnerConflict(ValueError):
 
 
 def _source_owner(row: dict[str, Any]) -> dict[str, str]:
-    owner = {"agent_id": str(row["agent_id"])} if row.get("agent_id") else {}
-    if row.get("project_path"):
-        owner["project_path"] = str(Path(str(row["project_path"])).expanduser().resolve())
+    agent_id = str(row.get("agent_id") or row.get("agent") or "").strip().casefold()
+    project_path = str(row.get("project_path") or row.get("workspace") or "").strip()
+    owner = {"agent_id": agent_id} if agent_id else {}
+    if project_path:
+        owner["project_path"] = str(Path(project_path).expanduser().resolve())
     return owner
+
+
+def _stored_source_rows(target: Path) -> list[dict[str, Any]]:
+    """Every row of the sources file as written, so rewriting it keeps disabled sources and their fields."""
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = payload.get("sources", []) if isinstance(payload, dict) else payload
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def _is_source(row: dict[str, Any], provider: str, source: str) -> bool:
+    return (str(row.get("provider") or "").strip().casefold() == provider
+            and str(row.get("source") or "").strip() == source)
 
 
 def save_source(provider: str, source: str, *, label: str = "", project_path: str | Path | None = None,
@@ -175,7 +192,7 @@ def save_source(provider: str, source: str, *, label: str = "", project_path: st
     safe_label, _ = SharedMemoryStore._sanitize(label.strip(), 200)
     target = path or sources_config_file()
     target.parent.mkdir(parents=True, exist_ok=True)
-    rows = configured_sources(target)
+    rows = _stored_source_rows(target)
     associated = str(project_path or "").strip()
     if associated:
         associated = str(Path(associated).expanduser().resolve())
@@ -187,7 +204,7 @@ def save_source(provider: str, source: str, *, label: str = "", project_path: st
         item["agent_id"] = normalized_agent
     if associated:
         item["project_path"] = associated
-    old = next((row for row in rows if row.get("provider") == provider and row.get("source") == source), None)
+    old = next((row for row in rows if _is_source(row, provider, source)), None)
     if old and not move and _source_owner(old) != _source_owner(item):
         raise SourceOwnerConflict(provider, source, _source_owner(old), _source_owner(item))
     if capture_from is not None:
@@ -196,15 +213,15 @@ def save_source(provider: str, source: str, *, label: str = "", project_path: st
         item["capture_from"] = float(old["capture_from"])
     # A physical transcript source has one owner: an approved move replaces
     # the association instead of leaving an unscoped duplicate behind.
-    rows = [row for row in rows if not (row["provider"] == item["provider"] and row["source"] == item["source"])]
+    rows = [row for row in rows if not _is_source(row, provider, source)]
     rows.append(item)
     atomic_write_json(target, {"version": 1, "sources": rows})
     return item
 
 
 def delete_source(provider: str, source: str, *, path: Path | None = None) -> bool:
-    target = path or sources_config_file(); rows = configured_sources(target)
-    kept = [row for row in rows if not (row["provider"] == provider.casefold() and row["source"] == source)]
+    target = path or sources_config_file(); rows = _stored_source_rows(target)
+    kept = [row for row in rows if not _is_source(row, provider.strip().casefold(), source.strip())]
     changed = len(kept) != len(rows)
     if changed:
         atomic_write_json(target, {"version": 1, "sources": kept})

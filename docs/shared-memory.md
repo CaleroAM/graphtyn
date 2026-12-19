@@ -337,7 +337,10 @@ Cuando cambió la ruta del proyecto, `memory projects --path . --alias
 /ruta/histórica` registra la equivalencia explícita antes de importar; una ruta
 desconocida permanece ambigua y nunca se mezcla automáticamente.
 Una sesión iniciada en una subcarpeta pertenece al proyecto registrado más
-profundo que la contiene, sin cruzar a otro checkout de Git. Una subcarpeta
+profundo que la contiene. La búsqueda se detiene en otro checkout de Git y en
+una carpeta con su propio espacio de Graphtyn (`.graphtyn/graphtyn.json` o
+`.graphtyn/memory-v2.db`) aunque no esté registrada: sus sesiones quedan
+ambiguas en vez de entrar en la memoria del proyecto padre. Una subcarpeta
 registrada dentro de otro proyecto (por ejemplo un agente en
 `data/workspace/story` de un repositorio) recibe su propia identidad aunque
 comparta el remoto; los clones del mismo remoto en otras rutas siguen
