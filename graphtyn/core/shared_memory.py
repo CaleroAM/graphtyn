@@ -3557,7 +3557,8 @@ class SharedMemoryStore(TopicMemoryMixin):
         checks: dict[str, Any] = {}
         with self._connect() as conn:
             checks["sqlite_integrity"] = conn.execute("PRAGMA integrity_check").fetchone()[0]
-            checks["foreign_keys"] = conn.execute("PRAGMA foreign_key_check").fetchall()
+            # Plain dicts: the report is serialized to JSON by the CLI, REST and MCP.
+            checks["foreign_keys"] = [dict(row) for row in conn.execute("PRAGMA foreign_key_check")]
             memories = conn.execute("SELECT COUNT(*) FROM memories WHERE status!='deleted'").fetchone()[0]
             embeddings = conn.execute("""SELECT COUNT(DISTINCT e.memory_id) FROM memory_embeddings e
                 JOIN memories m ON m.id=e.memory_id WHERE m.status!='deleted'""").fetchone()[0]
