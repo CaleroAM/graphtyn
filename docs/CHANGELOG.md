@@ -5,6 +5,20 @@ compatibles con PEP 440.
 
 ## [Sin publicar]
 
+### Seguridad
+
+- La memoria ya no guarda credenciales que el filtro no reconocía: claves con prefijo de proveedor
+  (`vendor_api_…`, GitLab, npm, Hugging Face, Google…), variables como `VENDOR_API_KEY=…` o
+  `VENDOR_KEY="…"`, campos JSON como `"x-api-key": "…"` y cabeceras `Authorization: Basic …`. Se
+  aplica a lo que se capture o importe desde ahora; lo ya guardado no se reescribe.
+
+### Corregido
+
+- La vista previa de `memory bootstrap` muestra en `sessions` y `count` solo lo que importaría
+  `--apply`, con la misma regla que la importación. El resto aparece en `pending`, agrupado por
+  proyecto y motivo, y `discovered_count` da el total. Ya no incluye el texto de las
+  conversaciones, oculta credenciales en los títulos y no crea el almacén ni registra el proyecto.
+
 ## [0.14.0] - 2026-11-17
 
 Validación de la versión: `docs/release-validation-0.14.0.md`.

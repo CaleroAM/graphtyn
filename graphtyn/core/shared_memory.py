@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from .secret_redaction import redact_secrets
 from .storage import data_home, project_store_dir
 from .semantic_index import (DIMENSIONS, alias_tokens, hashed_embedding, ollama_embedding,
                              ollama_embeddings, _tokens as semantic_tokens)
@@ -30,15 +31,6 @@ MEMORY_SCOPES = {"private", "project", "team"}
 MEMORY_STATUSES = {"proposed", "observed", "verified", "contested", "superseded", "deleted"}
 CAPTURE_ROLES = {"user", "assistant", "tool"}
 _SCHEMA_LOCK = threading.Lock()
-_SECRET_PATTERNS = (
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
-    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"),
-    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
-    re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
-    re.compile(r"(?i)\bhttps?://[^\s/:@]+:[^\s/@]+@[^\s]+"),
-    re.compile(r"(?i)\b(api[_-]?key|token|password|passwd|secret|authorization)\s*[:=]\s*['\"]?([^\s,'\"]+)") ,
-    re.compile(r"\b(?:ghp|github_pat|sk|xox[baprs])[-_][A-Za-z0-9_-]{12,}\b"),
-)
 
 
 def _ensure_source_coverage(result: dict[str, Any]) -> None:
@@ -3770,16 +3762,7 @@ class SharedMemoryStore(TopicMemoryMixin):
 
     @staticmethod
     def _sanitize(content: str, max_chars: int) -> tuple[str, int]:
-        value, count = content[:max(1, max_chars)], 0
-        for pattern in _SECRET_PATTERNS:
-            def replace(match: re.Match) -> str:
-                nonlocal count
-                count += 1
-                if match.lastindex and match.lastindex >= 1 and match.group(1):
-                    return f"{match.group(1)}=[REDACTED]"
-                return "[REDACTED]"
-            value = pattern.sub(replace, value)
-        return value, count
+        return redact_secrets(content[:max(1, max_chars)])
 
     def _sanitize_json(self, value: Any) -> tuple[Any, int]:
         if isinstance(value, dict):

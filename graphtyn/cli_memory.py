@@ -16,6 +16,7 @@ from .core.history_import import (
     ProjectIdentityRegistry, configured_sources, delete_source, discover_histories,
     import_histories, import_history_archive, save_source, sync_memory_workspace, test_source,
 )
+from .core.history_routing import bootstrap_preview
 from .core.memory_benchmark import (
     build_scale_dataset, build_stability_dataset, run_memory_benchmark,
 )
@@ -260,14 +261,15 @@ def _memory_bootstrap(args, root: Path, parser) -> None:
                                           or value in str(row.get("source") or "") for value in wanted)]
         discovered["count"] = len(discovered["sessions"])
         for selected in discovered["sessions"]: selected["explicit_project_selection"] = True
+    importer = import_history_archive if args.archive_all else import_histories
     if args.apply:
-        importer = import_history_archive if args.archive_all else import_histories
         result = importer(Path(args.path), discovered["sessions"], consent=args.consent,
                           provider=args.provider_model)
         result["discovery"] = {"count": discovered["count"], "errors": discovered["errors"]}
     else:
-        result = {**discovered, "dry_run": True,
-                  "message": "Revise el plan y repita con --apply --consent"}
+        # A dry run writes nothing, so it needs no consent.
+        result = bootstrap_preview(discovered, importer(Path(args.path), discovered["sessions"],
+                                                        consent=True, dry_run=True))
     if args.output:
         output = Path(args.output).expanduser().resolve()
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
