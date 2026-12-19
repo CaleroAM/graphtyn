@@ -16,8 +16,12 @@ compatibles con PEP 440.
   dashboard pide confirmación.
 - Una subcarpeta registrada dentro de otro proyecto del mismo repositorio recibe su propia
   identidad en vez de fusionarse con la raíz, y una sesión pertenece al proyecto registrado más
-  profundo que contiene su carpeta. `memory projects --separate` separa una subcarpeta que una
-  versión anterior ya había fusionado, y `memory projects` las lista en `nested_paths`.
+  profundo que contiene su carpeta. Una subcarpeta con su propio espacio de Graphtyn
+  (`graphtyn.json` o `memory-v2.db`) no se asigna al padre aunque no esté registrada: sus
+  sesiones quedan ambiguas. `memory projects --separate` separa una subcarpeta que una versión
+  anterior ya había fusionado, y `memory projects` las lista en `nested_paths`.
+- Guardar o quitar una fuente de historial ya no borra del archivo las fuentes desactivadas ni
+  los campos que Graphtyn no reconoce.
 
 ## [0.14.0] - 2026-11-17
 

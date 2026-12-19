@@ -228,3 +228,69 @@ def test_subproject_import_routes_its_sessions_and_leaves_the_root_alone(tmp_pat
     assert [row["external_session_id"] for row in preview["sessions"]] == ["s-story"]
     assert [row["external_session_id"] for row in root_preview["sessions"]] == ["s-root"]
     assert next(item for item in registry.list() if item["id"] == parent["id"])["paths"] == [str(root)]
+
+
+def test_parent_does_not_absorb_a_folder_with_its_own_graphtyn_space(tmp_path):
+    root = _checkout(tmp_path / "openclaw")
+    chapts, video, plain = (root / "workspace" / name for name in ("chapts", "video", "plain"))
+    for folder in (chapts, video, plain):
+        folder.mkdir(parents=True)
+    SharedMemoryStore(chapts, db_path=chapts / ".graphtyn" / "memory-v2.db")
+    (video / ".graphtyn").mkdir()
+    (video / ".graphtyn" / "graphtyn.json").write_text('{"version": 1, "name": "video"}', encoding="utf-8")
+    registry = ProjectIdentityRegistry()
+    parent = registry.register(root)
+    hints = ProjectHints(registry)
+
+    assert hints.path_owner(str(chapts / "clips")) is None
+    assert hints.path_owner(str(video)) is None
+    assert hints.path_owner(str(plain / "x"))["id"] == parent["id"]
+    sessions = [{"external_session_id": f"s-{folder.name}", "agent_id": "claude", "workspace": str(folder),
+                 "messages": [{"role": "user", "content": folder.name}]} for folder in (chapts, video, plain)]
+    preview = import_histories(root, sessions, consent=True, dry_run=True)
+    assert [row["external_session_id"] for row in preview["sessions"]] == ["s-plain"]
+    assert {row["session"] for row in preview["ambiguous"]} == {"s-chapts", "s-video"}
+
+
+def test_saving_a_source_keeps_disabled_sources_and_their_fields(tmp_path):
+    config = tmp_path / "sources.json"
+    config.write_text(json.dumps({"version": 1, "sources": [
+        {"provider": "codex", "source": "/old", "enabled": False, "label": "paused", "note": "keep"},
+        {"provider": "claude", "source": "/claude", "enabled": True},
+    ]}), encoding="utf-8")
+
+    save_source("opencode", "/opencode.db", path=config)
+    from graphtyn.core.history_import import delete_source
+    delete_source("claude", "/claude", path=config)
+
+    rows = json.loads(config.read_text(encoding="utf-8"))["sources"]
+    assert rows[0] == {"provider": "codex", "source": "/old", "enabled": False, "label": "paused", "note": "keep"}
+    assert [row["provider"] for row in rows] == ["codex", "opencode"]
+    with pytest.raises(SourceOwnerConflict):
+        save_source("codex", "/old", project_path=tmp_path / "p", path=config)
+
+
+def test_api_returns_409_for_an_owned_source_and_moves_it_on_request(tmp_path, monkeypatch):
+    from graphtyn.api import main as api_main
+
+    monkeypatch.setattr(api_main, "_require_role", lambda *args, **kwargs: ("admin", None))
+    brain = str(tmp_path / "brain")
+    save_source("antigravity", brain, project_path=tmp_path / "story")
+    body = {"provider": "antigravity", "source": brain, "path": str(tmp_path / "other")}
+
+    refused = api_main.import_source_save(body, authorization="Bearer x")
+    moved = api_main.import_source_save({**body, "move": True}, authorization="Bearer x")
+
+    assert refused.status_code == 409
+    payload = json.loads(refused.body)
+    assert payload["code"] == "source_owner_conflict"
+    assert payload["previous_owner"] == {"project_path": str((tmp_path / "story").resolve())}
+    assert moved["ok"] is True and moved["source"]["project_path"] == str((tmp_path / "other").resolve())
+
+
+def test_dashboard_confirms_before_moving_an_owned_source():
+    memory = (Path(__file__).parent.parent / "graphtyn" / "web" / "js" / "memory.js").read_text(encoding="utf-8")
+
+    assert "error.data?.code !== 'source_owner_conflict'" in memory
+    assert "confirm(`Esta fuente ya pertenece a" in memory and "await save(true)" in memory
+    assert "Object.assign(new Error(" in memory
