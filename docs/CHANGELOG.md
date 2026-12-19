@@ -22,6 +22,8 @@ compatibles con PEP 440.
   anterior ya había fusionado, y `memory projects` las lista en `nested_paths`.
 - Guardar o quitar una fuente de historial ya no borra del archivo las fuentes desactivadas ni
   los campos que Graphtyn no reconoce.
+- `memory doctor` ya no falla con «Object of type Row is not JSON serializable» cuando el almacén
+  tiene violaciones de clave foránea (por ejemplo embeddings huérfanos): las lista como objetos.
 
 ## [0.14.0] - 2026-11-17
 

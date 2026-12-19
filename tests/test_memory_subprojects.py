@@ -294,3 +294,18 @@ def test_dashboard_confirms_before_moving_an_owned_source():
     assert "error.data?.code !== 'source_owner_conflict'" in memory
     assert "confirm(`Esta fuente ya pertenece a" in memory and "await save(true)" in memory
     assert "Object.assign(new Error(" in memory
+
+
+def test_doctor_reports_foreign_key_violations_as_json(tmp_path):
+    import sqlite3
+
+    store = SharedMemoryStore(tmp_path, db_path=tmp_path / "memory.db")
+    with sqlite3.connect(store.db_path) as conn:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("""INSERT INTO memory_embeddings(memory_id, provider, dimensions, content_sha256, vector_json,
+                        updated_at) VALUES ('missing', 'local', 1, 'x', '[0]', 0)""")
+
+    report = store.doctor()
+
+    assert report["checks"]["foreign_keys"][0]["table"] == "memory_embeddings"
+    json.dumps(store.project_doctor())
