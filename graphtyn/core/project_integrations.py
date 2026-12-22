@@ -146,8 +146,12 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
-def ensure_project_identity(project: str | Path, aliases: list[str] | None = None) -> dict[str, Any]:
-    """Register a project once and persist its identity through folder renames."""
+def ensure_project_identity(project: str | Path, aliases: list[str] | None = None, *,
+                            separate: bool = False) -> dict[str, Any]:
+    """Register a project once and persist its identity through folder renames.
+
+    ``separate`` gives a subfolder of another registered project its own identity.
+    """
     root = Path(project).expanduser().resolve()
     if not root.is_dir():
         raise ValueError(f"La carpeta del proyecto no existe: {root}")
@@ -155,7 +159,7 @@ def ensure_project_identity(project: str | Path, aliases: list[str] | None = Non
 
     metadata = _read_metadata(root)
     identity = ProjectIdentityRegistry().register(root, aliases=aliases,
-                                                   project_id=metadata.get("project_id"))
+                                                   project_id=metadata.get("project_id"), separate=separate)
     metadata.update({"version": 1, "name": metadata.get("name") or root.name,
                      "project_id": identity["id"]})
     _write_json(root / ".graphtyn" / "graphtyn.json", metadata)

@@ -38,7 +38,7 @@ from ..core.graph_scope import filter_graph_scope
 from ..core.source_evidence import attach_source_evidence
 from ..core.shared_memory import SharedMemoryStore, existing_store_db, MemoryStoreConflictError
 from ..core.history_import import (ProjectIdentityRegistry, discover_histories, import_histories,
-                                   configured_sources, BUILTIN_PROVIDERS, save_source,
+                                   configured_sources, BUILTIN_PROVIDERS, save_source, SourceOwnerConflict,
                                    delete_source, test_source, sync_memory_workspace,
                                    parse_history_database, _agent_id_matches)
 from ..core.memory_jobs import MemoryJobManager, memory_jobs
@@ -2448,7 +2448,11 @@ def import_source_save(payload: dict = Body(...), authorization: str | None = He
     try: return {"ok": True, "source": save_source(str(payload.get("provider") or ""),
         str(payload.get("source") or ""), label=str(payload.get("label") or ""),
         project_path=payload.get("path") or payload.get("project_path"),
-        agent_id=payload.get("agent_id") or payload.get("agent"))}
+        agent_id=payload.get("agent_id") or payload.get("agent"), move=payload.get("move") is True)}
+    except SourceOwnerConflict as conflict:
+        return JSONResponse({"ok": False, "error": str(conflict), "code": "source_owner_conflict",
+                             "previous_owner": conflict.previous, "requested_owner": conflict.requested},
+                            status_code=409)
     except (ValueError, OSError) as exc: return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
 
 
