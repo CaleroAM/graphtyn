@@ -4,7 +4,8 @@
 coding agents that are running, maps the folder each one works in to the nearest project with a
 Graphtyn memory store (a store exists only for projects whose memory was enabled), starts one
 ``memory sync --watch`` per such project and stops the watchers it started once their project has
-had no agent for ``grace`` seconds. The grace period lets the watcher capture the last turns and
+had no agent for ``grace`` seconds. Claude Code is skipped in projects where its capture hook is
+enabled, so the same turns do not arrive twice. The grace period lets the watcher capture the last turns and
 avoids restarting it when an agent is merely reopened. Watchers started by anything else are never
 stopped. Agent detection reads ``/proc``, so it only works on Linux.
 """
@@ -25,8 +26,8 @@ from typing import Any, Callable
 from .shared_memory import existing_store_db
 from .storage import atomic_write_json, data_home
 
-# Process name -> history provider. Claude Code captures through its own hook.
-DEFAULT_AGENTS = ("agy", "codex", "opencode")
+# Process names of the coding agents whose histories Graphtyn imports.
+DEFAULT_AGENTS = ("agy", "codex", "opencode", "claude")
 
 
 def state_file() -> Path:
@@ -92,6 +93,7 @@ def reconcile(agents: list[dict[str, Any]], state: dict[str, Any], *, now: float
               apply: bool, active_watcher: Callable[[Path], dict | None],
               start_watcher: Callable[[Path], dict], stop_watcher: Callable[[int], bool],
               project_of: Callable[[str], Path | None] = nearest_memory_project,
+              captured_elsewhere: Callable[[str, Path], bool] = lambda agent, project: False,
               proc: Path = Path("/proc")) -> tuple[dict[str, Any], dict[str, Any]]:
     """Decide (and with ``apply`` perform) which project watchers to start and stop."""
     projects: dict[str, dict[str, Any]] = {key: dict(value) for key, value in (state.get("projects") or {}).items()}
@@ -99,8 +101,10 @@ def reconcile(agents: list[dict[str, Any]], state: dict[str, Any], *, now: float
     busy: dict[str, list[str]] = {}
     for agent in agents:
         project = project_of(agent["cwd"])
-        report["agents"].append({**agent, "project": str(project) if project else None})
-        if project:
+        handled = bool(project) and captured_elsewhere(agent["agent"], project)
+        report["agents"].append({**agent, "project": str(project) if project else None,
+                                 **({"captured_by": "hook"} if handled else {})})
+        if project and not handled:
             busy.setdefault(str(project), []).append(agent["agent"])
 
     for root, names in busy.items():
@@ -143,6 +147,14 @@ def reconcile(agents: list[dict[str, Any]], state: dict[str, Any], *, now: float
         if apply:
             projects.pop(root)
     return {"version": 1, "projects": projects}, report
+
+
+def _hook_captures(agent: str, project: Path) -> bool:
+    """A project with the Claude Code hook enabled already captures Claude's turns on its own."""
+    if agent != "claude":
+        return False
+    from .claude_capture import capture_enabled
+    return capture_enabled(project)
 
 
 def _terminate(pid: int) -> bool:
@@ -202,7 +214,7 @@ def supervise(*, apply: bool, grace: float, agents: tuple[str, ...], interval: f
         state = {}
     new_state, report = reconcile(
         running_agents(agents), state, now=time.time(), grace=grace, apply=apply,
-        active_watcher=active_watcher,
+        active_watcher=active_watcher, captured_elsewhere=_hook_captures,
         start_watcher=lambda root: (launch_under_systemd(root, interval, active_watcher)
                                     or start_watcher(root, interval)),
         stop_watcher=_terminate)
