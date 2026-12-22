@@ -35,7 +35,8 @@ function headers() {
 async function request(url, options={}) {
   const response = await fetch(url, {...options, headers:{...headers(), ...(options.headers || {})}});
   const data = await response.json();
-  if (!response.ok || data.ok === false) throw new Error(data.error || `HTTP ${response.status}`);
+  if (!response.ok || data.ok === false)
+    throw Object.assign(new Error(data.error || `HTTP ${response.status}`), {data});
   return data;
 }
 
@@ -67,7 +68,19 @@ function historicalInput() {
 export async function saveHistoricalSource() {
   const output = document.getElementById('memory-import-status'), value = historicalInput();
   if (!value.provider || !value.source) { output.textContent = 'Proveedor y fuente son obligatorios.'; return; }
-  try { await request('/api/v1/imports/sources', {method:'POST', body:JSON.stringify({...value, path:state.activePath})});
+  const save = move => request('/api/v1/imports/sources',
+    {method:'POST', body:JSON.stringify({...value, path:state.activePath, move})});
+  try {
+    try { await save(false); }
+    catch (error) {
+      // A source that already belongs elsewhere moves all its sessions: ask before taking it.
+      if (error.data?.code !== 'source_owner_conflict') throw error;
+      const owner = error.data.previous_owner?.project_path || 'ningún proyecto';
+      if (!confirm(`Esta fuente ya pertenece a ${owner}. ¿Moverla a este espacio? Sus sesiones cambiarán de proyecto.`)) {
+        output.textContent = 'Fuente sin cambios.'; return;
+      }
+      await save(true);
+    }
     output.textContent = 'Fuente guardada para este espacio.'; await loadHistoricalSources();
   } catch (error) { output.textContent = `No se pudo guardar: ${error.message}`; }
 }

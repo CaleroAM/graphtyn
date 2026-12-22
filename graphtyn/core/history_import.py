@@ -24,6 +24,10 @@ from urllib.parse import unquote, urlparse
 
 from .antigravity_workspaces import antigravity_workspace_map as _antigravity_workspace_map
 from .history_routing import identity_registry, route_sessions
+from .memory_ownership import (  # noqa: F401  SourceOwnerConflict is part of this module's API
+    SourceOwnerConflict, _detach_path, _is_source, _nested_paths, _separate_identity, _source_owner,
+    _stored_source_rows,
+)
 from .memory_scope import resolve_memory_scope
 from .project_hints import ProjectHints, brain_refusal, git_origin
 from .shared_memory import SharedMemoryStore
@@ -144,8 +148,12 @@ def configured_sources(path: Path | None = None) -> list[dict[str, Any]]:
 def save_source(provider: str, source: str, *, label: str = "", project_path: str | Path | None = None,
                 agent_id: str | None = None,
                 capture_from: float | None = None,
-                path: Path | None = None) -> dict[str, Any]:
-    """Persist a host/container/VPS history source with restrictive permissions."""
+                path: Path | None = None, move: bool = False) -> dict[str, Any]:
+    """Persist a host/container/VPS history source with restrictive permissions.
+
+    A physical source has one owner. Changing the project or agent of a saved source reroutes all of its
+    sessions, so it raises :class:`SourceOwnerConflict` unless ``move`` is set.
+    """
     provider, source = provider.strip().casefold(), source.strip()
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", provider): raise ValueError("proveedor inválido")
     if not source or "\x00" in source: raise ValueError("fuente inválida")
@@ -154,7 +162,7 @@ def save_source(provider: str, source: str, *, label: str = "", project_path: st
     safe_label, _ = SharedMemoryStore._sanitize(label.strip(), 200)
     target = path or sources_config_file()
     target.parent.mkdir(parents=True, exist_ok=True)
-    rows = configured_sources(target)
+    rows = _stored_source_rows(target)
     associated = str(project_path or "").strip()
     if associated:
         associated = str(Path(associated).expanduser().resolve())
@@ -166,23 +174,24 @@ def save_source(provider: str, source: str, *, label: str = "", project_path: st
         item["agent_id"] = normalized_agent
     if associated:
         item["project_path"] = associated
+    old = next((row for row in rows if _is_source(row, provider, source)), None)
+    if old and not move and _source_owner(old) != _source_owner(item):
+        raise SourceOwnerConflict(provider, source, _source_owner(old), _source_owner(item))
     if capture_from is not None:
         item["capture_from"] = float(capture_from)
-    else:
-        old = next((row for row in rows if row.get("provider") == provider and row.get("source") == source), None)
-        if old and isinstance(old.get("capture_from"), (int, float)):
-            item["capture_from"] = float(old["capture_from"])
-    # A physical transcript source has one owner. Re-saving it for a brain
-    # moves the association instead of leaving an unscoped duplicate behind.
-    rows = [row for row in rows if not (row["provider"] == item["provider"] and row["source"] == item["source"])]
+    elif old and isinstance(old.get("capture_from"), (int, float)):
+        item["capture_from"] = float(old["capture_from"])
+    # A physical transcript source has one owner: an approved move replaces
+    # the association instead of leaving an unscoped duplicate behind.
+    rows = [row for row in rows if not _is_source(row, provider, source)]
     rows.append(item)
     atomic_write_json(target, {"version": 1, "sources": rows})
     return item
 
 
 def delete_source(provider: str, source: str, *, path: Path | None = None) -> bool:
-    target = path or sources_config_file(); rows = configured_sources(target)
-    kept = [row for row in rows if not (row["provider"] == provider.casefold() and row["source"] == source)]
+    target = path or sources_config_file(); rows = _stored_source_rows(target)
+    kept = [row for row in rows if not _is_source(row, provider.strip().casefold(), source.strip())]
     changed = len(kept) != len(rows)
     if changed:
         atomic_write_json(target, {"version": 1, "sources": kept})
@@ -1182,38 +1191,76 @@ class ProjectIdentityRegistry:
         except (OSError, ValueError): return {"version": 1, "projects": []}
 
     def register(self, workspace: str | Path, aliases: list[str] | None = None,
-                 project_id: str | None = None) -> dict[str, Any]:
+                 project_id: str | None = None, *, separate: bool = False) -> dict[str, Any]:
+        """Register a workspace under its project identity, merging clones but not nested folders.
+
+        Checkouts of the same remote in different places share one identity. A folder nested inside
+        (or around) a registered path of that identity gets its own identity instead, because its
+        memory store is already separate. ``separate`` also splits a folder that an older version
+        merged into its parent project.
+        """
         root = Path(workspace).expanduser().resolve()
-        if project_id is None:
-            try:
-                metadata = json.loads((root / ".graphtyn" / "graphtyn.json").read_text(encoding="utf-8"))
-                project_id = str(metadata.get("project_id") or "") if isinstance(metadata, dict) else ""
-            except (OSError, ValueError, TypeError):
-                project_id = ""
+        name = ""
+        try:
+            metadata = json.loads((root / ".graphtyn" / "graphtyn.json").read_text(encoding="utf-8"))
+            if isinstance(metadata, dict):
+                name = str(metadata.get("name") or "")
+                if project_id is None:
+                    project_id = str(metadata.get("project_id") or "")
+        except (OSError, ValueError, TypeError):
+            pass
         if project_id and not re.fullmatch(r"[a-f0-9]{20}", project_id):
             raise ValueError("project_id debe ser un identificador Graphtyn de 20 caracteres hexadecimales")
         remote = git_origin(root)
         key = hashlib.sha256((remote or str(root)).casefold().encode()).hexdigest()[:20]
         with self._lock:
             data = self._read()
-            item = next((p for p in data["projects"]
-                         if (project_id and p.get("id") == project_id)
-                         or p.get("id") == key
-                         or remote and p.get("remote") == remote
-                         or str(root) in p.get("paths", [])), None)
+            item = next((p for p in data["projects"] if str(root) in p.get("paths", [])), None)
+            detached = None
+            if item is not None and separate and _nested_paths(item, root):
+                detached = item
+                _detach_path(detached, root)
+                item = None
+            parent = detached
+            if item is None:
+                candidate = next((p for p in data["projects"] if p is not detached and not p.get("separate") and (
+                    (project_id and p.get("id") == project_id) or p.get("id") == key
+                    or remote and p.get("remote") == remote)), None)
+                if candidate is not None and (separate or _nested_paths(candidate, root)):
+                    parent = parent or candidate
+                else:
+                    item = candidate
             created = item is None
             if created:
-                item = {"id": project_id or key, "canonical_name": root.name, "aliases": [], "paths": [], "remote": remote,
-                        "created_at": time.time(), "updated_at": time.time()}
+                item = {"id": project_id or key, "canonical_name": name or root.name, "aliases": [], "paths": [],
+                        "remote": remote, "created_at": time.time(), "updated_at": time.time()}
+                if parent is not None:
+                    item.update(id=_separate_identity(data["projects"], parent, root, remote),
+                                separate=True)
+                    if any(root.is_relative_to(Path(path)) for path in parent.get("paths", [])):
+                        item["parent"] = parent["id"]
                 data["projects"].append(item)
             paths = sorted(set(item.get("paths", [])) | {str(root)})
             aliases = sorted(set(item.get("aliases", [])) | set(aliases or []) | {root.name})
             # A sync cycle registers the same project every time: rewrite only what changed.
-            if not created and paths == item.get("paths") and aliases == item.get("aliases"):
+            if not created and detached is None and paths == item.get("paths") and aliases == item.get("aliases"):
                 return item
             item.update(paths=paths, aliases=aliases, updated_at=time.time())
             atomic_write_json(self.path, data)
-        return item
+        return {**item, "detached_from": detached["id"]} if detached is not None else item
+
+    def nested(self) -> list[dict[str, Any]]:
+        """Identities that hold a folder and one of its subfolders, as older versions merged them."""
+        found = []
+        for item in self.list():
+            paths = [Path(path) for path in item.get("paths", [])]
+            for inner in paths:
+                outer = next((other for other in paths if other != inner and inner.is_relative_to(other)), None)
+                if outer is not None:
+                    found.append({"id": item["id"], "canonical_name": item.get("canonical_name"),
+                                  "path": str(inner), "inside": str(outer),
+                                  "fix": f"graphtyn memory projects --path {inner} --separate"})
+        return found
 
     def resolve(self, hint: str | None) -> dict[str, Any] | None:
         if not hint: return None

@@ -21,6 +21,23 @@ compatibles con PEP 440.
   `--apply`, con la misma regla que la importación. El resto aparece en `pending`, agrupado por
   proyecto y motivo, y `discovered_count` da el total. Ya no incluye el texto de las
   conversaciones, oculta credenciales en los títulos y no crea el almacén ni registra el proyecto.
+- Un espacio de memoria usa el mismo almacén con o sin `GRAPHTYN_HOME`. Antes, un servicio con
+  la variable y un hook sin ella podían escribir en almacenes distintos del mismo proyecto. Ahora
+  un almacén existente siempre gana y la variable solo decide dónde se crea uno nuevo.
+- `memory sources add` ya no le quita una fuente a su dueño en silencio. Cambiar su proyecto o
+  agente falla con `source_owner_conflict`, que muestra el dueño anterior y las sesiones
+  afectadas; `--move` lo permite. `setup` conserva el dueño de las fuentes ya configuradas y el
+  dashboard pide confirmación.
+- Una subcarpeta registrada dentro de otro proyecto del mismo repositorio recibe su propia
+  identidad en vez de fusionarse con la raíz, y una sesión pertenece al proyecto registrado más
+  profundo que contiene su carpeta. Una subcarpeta con su propio espacio de Graphtyn
+  (`graphtyn.json` o `memory-v2.db`) no se asigna al padre aunque no esté registrada: sus
+  sesiones quedan ambiguas. `memory projects --separate` separa una subcarpeta que una versión
+  anterior ya había fusionado, y `memory projects` las lista en `nested_paths`.
+- Guardar o quitar una fuente de historial ya no borra del archivo las fuentes desactivadas ni
+  los campos que Graphtyn no reconoce.
+- `memory doctor` ya no falla con «Object of type Row is not JSON serializable» cuando el almacén
+  tiene violaciones de clave foránea (por ejemplo embeddings huérfanos): las lista como objetos.
 
 ## [0.14.0] - 2026-11-17
 

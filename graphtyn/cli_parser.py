@@ -560,6 +560,8 @@ def _add_memory_registry_commands(memory_sub: argparse._SubParsersAction) -> Non
     projects_p.add_argument("--path", default=".")
     projects_p.add_argument("--alias", action="append", default=[],
                             help="Alias local o ruta remota equivalente al proyecto (repetible)")
+    projects_p.add_argument("--separate", action="store_true",
+                            help="Da identidad propia a una subcarpeta de otro proyecto registrado")
     sync_p = memory_sub.add_parser("sync", help="Importa incrementalmente historiales nuevos o modificados")
     sync_p.add_argument("--provider", default=None, help="Proveedor/adaptador")
     sync_p.add_argument("--source", action="append", default=[])
@@ -603,6 +605,8 @@ def _add_memory_registry_commands(memory_sub: argparse._SubParsersAction) -> Non
     sources_p.add_argument("--label", default="")
     sources_p.add_argument("--workspace", default=None, help="Cerebro/proyecto al que pertenece la fuente")
     sources_p.add_argument("--agent-id", default=None, help="Identidad estable del agente que produce la fuente")
+    sources_p.add_argument("--move", action="store_true",
+                           help="Permite cambiar el proyecto o agente de una fuente ya guardada (mueve sus sesiones)")
     agents_p = memory_sub.add_parser("agents", help="Lista o registra identidades de agentes")
     agents_p.add_argument("action", choices=["list", "register"])
     agents_p.add_argument("--id", dest="agent_id", default=None)

@@ -632,7 +632,7 @@ def connect_openclaw(discovered: dict[str, Any], *, parents: dict[str, str] | No
                                 isinstance(previous.get("capture_from"), (int, float)) else time.time())
                     save_source("openclaw", raw_source, label=f"OpenClaw · {agent['display_name']}",
                                 project_path=agent["brain_path"], agent_id=canonical,
-                                capture_from=baseline, path=source_file)
+                                capture_from=baseline, path=source_file, move=True)
             _register_brain_path(agent["brain_path"], canonical, name=agent["display_name"])
             _register_agent_identity(agent, installation["id"])
         for agent in installation["agents"]:
@@ -919,7 +919,7 @@ def set_agent_memory_enabled(installation_id: str, agent_id: str, enabled: bool,
             save_source("openclaw", raw_source,
                         label=f"OpenClaw · {agent.get('display_name') or canonical}",
                         project_path=agent["brain_path"], agent_id=agent["agent_id"],
-                        capture_from=time.time(), path=source_file)
+                        capture_from=time.time(), path=source_file, move=True)
             source_changed = True
     else:
         configured = configured_sources(source_file)
