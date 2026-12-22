@@ -531,6 +531,58 @@ def test_openclaw_sqlite_transcript_events_are_imported_with_roles(tmp_path):
     assert sessions[0].messages[0]["metadata"]["source_message_id"] == "u1"
 
 
+def _openclaw_db_with_compressed_prompt(tmp_path, compress):
+    db = tmp_path / "agents" / "career" / "agent" / "openclaw-agent.sqlite"
+    db.parent.mkdir(parents=True)
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE transcript_events(session_id TEXT, seq INTEGER, event_json TEXT, created_at INTEGER, "
+                 "event_zstd BLOB, PRIMARY KEY(session_id,seq))")
+    prompt = {"type": "message", "id": "u2", "message": {"role": "user", "content": "Un prompt largo " * 200}}
+    conn.executemany("INSERT INTO transcript_events VALUES(?,?,?,?,?)", [
+        ("s", 1, json.dumps({"type": "message", "id": "u1", "message": {"role": "user", "content": "¿Sí puedes?"}}),
+         1789000000000, None),
+        ("s", 2, None, 1789000001000, compress(json.dumps(prompt).encode())),
+        ("s", 3, json.dumps({"type": "message", "id": "a1", "message": {"role": "assistant", "content": "Sí."}}),
+         1789000002000, None),
+    ])
+    conn.commit(); conn.close()
+    return db
+
+
+def test_openclaw_compressed_transcript_events_are_imported(tmp_path):
+    zstandard = pytest.importorskip("zstandard")
+    db = _openclaw_db_with_compressed_prompt(tmp_path, zstandard.ZstdCompressor().compress)
+
+    messages = parse_history_database(db, "openclaw")[0].messages
+
+    assert [item["metadata"]["source_message_id"] for item in messages] == ["u1", "u2", "a1"]
+    assert messages[1]["content"].startswith("Un prompt largo")
+
+
+def test_openclaw_compressed_events_fall_back_to_the_zstd_program(tmp_path, monkeypatch):
+    import shutil
+    zstandard = pytest.importorskip("zstandard")
+    if not shutil.which("zstd"):
+        pytest.skip("zstd program not installed")
+    db = _openclaw_db_with_compressed_prompt(tmp_path, zstandard.ZstdCompressor().compress)
+    monkeypatch.setattr("graphtyn.core.openclaw_transcript._in_process_decompressor", lambda: None)
+
+    messages = parse_history_database(db, "openclaw")[0].messages
+
+    assert [item["metadata"]["source_message_id"] for item in messages] == ["u1", "u2", "a1"]
+
+
+def test_openclaw_unreadable_compressed_events_are_reported_not_hidden(tmp_path, monkeypatch, caplog):
+    db = _openclaw_db_with_compressed_prompt(tmp_path, lambda data: b"not a zstd frame")
+    monkeypatch.setattr("graphtyn.core.openclaw_transcript._in_process_decompressor", lambda: None)
+    monkeypatch.setattr("graphtyn.core.openclaw_transcript.shutil.which", lambda name: None)
+
+    messages = parse_history_database(db, "openclaw")[0].messages
+
+    assert [item["metadata"]["source_message_id"] for item in messages] == ["u1", "a1"]
+    assert "1 of 1 compressed OpenClaw events could not be read" in caplog.text
+
+
 def test_antigravity_transcript_schema_and_brain_id(tmp_path):
     brain = tmp_path / "brain" / "8d7d6b91-6165-4f42-a275-7a79623c9ce9" / ".system_generated" / "logs"
     brain.mkdir(parents=True)
