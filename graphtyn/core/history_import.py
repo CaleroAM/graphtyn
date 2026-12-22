@@ -29,6 +29,7 @@ from .memory_ownership import (  # noqa: F401  SourceOwnerConflict is part of th
     _stored_source_rows,
 )
 from .memory_scope import resolve_memory_scope
+from .openclaw_transcript import transcript_rows
 from .project_hints import ProjectHints, brain_refusal, git_origin
 from .shared_memory import SharedMemoryStore
 from .ssh import ssh_command
@@ -474,9 +475,9 @@ def parse_history_database(path: Path, provider: str, agent_hint: str | None = N
             if "session_windows" in tables:
                 for row in conn.execute("SELECT session_id,session_key,display_name,agent_harness_id,started_at FROM session_windows"):
                     session_meta[str(row["session_id"])] = dict(row)
-            for row in conn.execute("SELECT session_id,seq,event_json,created_at FROM transcript_events ORDER BY created_at,seq"):
+            for row, event_json in transcript_rows(conn, path):
                 try:
-                    root = json.loads(row["event_json"])
+                    root = json.loads(event_json)
                 except (TypeError, ValueError):
                     continue
                 if not isinstance(root, dict):
