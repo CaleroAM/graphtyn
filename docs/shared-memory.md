@@ -410,7 +410,7 @@ caminos deduplican, sanean secretos y generan embeddings locales.
 ### Captura solo mientras un agente trabaja
 
 `graphtyn memory supervise --apply` enciende la captura de un proyecto cuando
-un agente de programación (`agy`, `codex` u `opencode`; cámbialos con `--agent`)
+un agente de programación (`agy`, `codex`, `opencode` o `claude`; cámbialos con `--agent`)
 está abierto dentro de él y la apaga cuando lleva `--grace` segundos sin
 ninguno (120 por omisión). El proyecto es la carpeta del agente o su carpeta
 superior más cercana que ya tenga memoria activada; una subcarpeta separada con
@@ -423,7 +423,8 @@ reutilizado; un watcher abierto a mano o desde el dashboard se respeta. Dentro
 de un servicio de systemd cada watcher corre en su propia unidad
 `graphtyn-capture-*`, para que siga vivo cuando el servicio del supervisor
 termina. Detecta los agentes leyendo `/proc`, así que solo funciona en Linux.
-Claude Code no lo necesita porque captura con su hook.
+En un proyecto con el hook de captura de Claude Code activado, Claude no cuenta,
+para que sus turnos no entren dos veces.
 
 Inicializa y registra un cerebro con propietario explícito:
 

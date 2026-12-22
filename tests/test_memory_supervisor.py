@@ -66,8 +66,8 @@ class _Watchers:
         return True
 
 
-def _run(watchers, agents, state, now, project_of, apply=True):
-    return sup.reconcile(agents, state, now=now, grace=120, apply=apply,
+def _run(watchers, agents, state, now, project_of, apply=True, **extra):
+    return sup.reconcile(agents, state, now=now, grace=120, apply=apply, **extra,
                          active_watcher=lambda root: watchers.active.get(str(root)),
                          start_watcher=watchers.start, stop_watcher=watchers.stop,
                          project_of=project_of, proc=watchers.proc)
@@ -127,6 +127,21 @@ def test_a_reused_pid_is_not_killed(tmp_path):
     state, _ = _run(watchers, [], state, 500, lambda cwd: None)
 
     assert watchers.stopped == [] and state["projects"] == {}
+
+
+def test_claude_counts_unless_its_hook_already_captures_the_project(tmp_path):
+    home, project, _other, has_store = _layout(tmp_path)
+    project_of = lambda cwd: sup.nearest_memory_project(cwd, home=home, has_store=has_store)
+    claude = [{"pid": 1, "agent": "claude", "cwd": str(project)}]
+
+    watchers = _Watchers(tmp_path / "proc")
+    _run(watchers, claude, {}, 0, project_of)
+    assert watchers.started == [project]
+
+    hooked = _Watchers(tmp_path / "proc2")
+    _state, report = _run(hooked, claude, {}, 0, project_of,
+                          captured_elsewhere=lambda agent, root: agent == "claude")
+    assert hooked.started == [] and report["agents"][0]["captured_by"] == "hook"
 
 
 def test_the_preview_changes_nothing(tmp_path):
