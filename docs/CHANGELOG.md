@@ -5,8 +5,22 @@ compatibles con PEP 440.
 
 ## [Sin publicar]
 
+### Seguridad
+
+- La memoria ya no guarda credenciales que el filtro no reconocía: claves con prefijo de proveedor
+  (`vendor_api_…`, GitLab, npm, Hugging Face, Google…), variables como `VENDOR_API_KEY=…` o
+  `VENDOR_KEY="…"`, campos JSON como `"x-api-key": "…"` y cabeceras `Authorization: Basic …`. Se
+  aplica a lo que se capture o importe desde ahora; lo ya guardado no se reescribe.
+- También oculta una clave pegada sola, sin nombre al lado, cuando el texto justo antes la presenta
+  ("el token del gateway:" seguido de un bloque de código, "la clave de la API es `…`", o una fila
+  `| Token | … |`). No toca hashes, identificadores de sesión o de mensaje ni claves públicas.
+
 ### Corregido
 
+- La vista previa de `memory bootstrap` muestra en `sessions` y `count` solo lo que importaría
+  `--apply`, con la misma regla que la importación. El resto aparece en `pending`, agrupado por
+  proyecto y motivo, y `discovered_count` da el total. Ya no incluye el texto de las
+  conversaciones, oculta credenciales en los títulos y no crea el almacén ni registra el proyecto.
 - Un espacio de memoria usa el mismo almacén con o sin `GRAPHTYN_HOME`. Antes, un servicio con
   la variable y un hook sin ella podían escribir en almacenes distintos del mismo proyecto. Ahora
   un almacén existente siempre gana y la variable solo decide dónde se crea uno nuevo.

@@ -23,11 +23,13 @@ from typing import Any, Iterable
 from urllib.parse import unquote, urlparse
 
 from .antigravity_workspaces import antigravity_workspace_map as _antigravity_workspace_map
-from .project_hints import ProjectHints, brain_refusal, git_origin, is_path_hint
+from .history_routing import identity_registry, route_sessions
 from .memory_ownership import (  # noqa: F401  SourceOwnerConflict is part of this module's API
     SourceOwnerConflict, _detach_path, _is_source, _nested_paths, _separate_identity, _source_owner,
     _stored_source_rows,
 )
+from .memory_scope import resolve_memory_scope
+from .project_hints import ProjectHints, brain_refusal, git_origin
 from .shared_memory import SharedMemoryStore
 from .ssh import ssh_command
 from .storage import data_home, atomic_write_json
@@ -829,7 +831,6 @@ def discover_histories(provider: str | None = None, sources: list[str] | None = 
     # on every OpenClaw sync cycle.
     is_agent_brain = False
     if project_path is not None:
-        from .memory_scope import resolve_memory_scope
         is_agent_brain = resolve_memory_scope(project_path)["space_type"] == "agent_brain"
     for name in providers:
         source_owners: dict[str, str] = {}
@@ -1284,59 +1285,14 @@ def import_histories(workspace: str | Path, sessions: list[dict[str, Any]], *, c
                      agent_ids: list[str] | None = None) -> dict[str, Any]:
     if not consent: raise PermissionError("la importación histórica requiere consentimiento explícito")
     root = Path(workspace).expanduser().resolve()
-    policy = SharedMemoryStore(root).memory_scope()
+    policy = resolve_memory_scope(root) if dry_run else SharedMemoryStore(root).memory_scope()
     if agent_ids is None and policy["restricted"]:
         agent_ids = policy["agent_ids"]
-    registry = ProjectIdentityRegistry()
-    project = registry.register(root)
-    selected, ambiguous, excluded = [], [], []
-    authorized_agents = sorted({str(value).strip().casefold() for value in (agent_ids or [])
-                                if str(value).strip()})
-    hints, brain_disabled = ProjectHints(registry), brain_refusal(root)
-    for raw in sessions:
-        raw_agent = str(raw.get("agent_id") or "").strip().casefold()
-        if brain_disabled:
-            excluded.append({"session": raw.get("external_session_id"),
-                             "agent_id": raw.get("agent_id"),
-                             "reason": brain_disabled})
-            continue
-        if (policy["restricted"] and not authorized_agents) or (
-                authorized_agents and not any(_agent_id_matches(owner, raw_agent) for owner in authorized_agents)):
-            excluded.append({"session": raw.get("external_session_id"), "agent_id": raw.get("agent_id"),
-                             "expected_agent_ids": authorized_agents,
-                             "reason": "identidad de agente fuera del espacio de memoria"})
-            continue
-        workspace_hint = str(raw.get("workspace") or "").strip()
-        if workspace_hint:
-            # A filesystem path is strong project evidence only when it points
-            # to a registered path. Matching just Path.name can silently mix
-            # separate checkouts that happen to share a folder name.
-            if is_path_hint(workspace_hint):
-                matched = hints.path_owner(workspace_hint)
-                if not matched or matched["id"] != project["id"]:
-                    windows_hint = PureWindowsPath(workspace_hint)
-                    suggested = windows_hint.name if windows_hint.is_absolute() else PurePosixPath(workspace_hint).name
-                    ambiguous.append({"session": raw.get("external_session_id"), "workspace": workspace_hint,
-                                      "suggested_project": (matched or {}).get("canonical_name") or suggested,
-                                      "reason": "ruta de proyecto no coincide exactamente"})
-                    continue
-            else:
-                hinted = hints.named(workspace_hint)
-                if hinted and hinted["id"] != project["id"]:
-                    ambiguous.append({"session": raw.get("external_session_id"), "workspace": workspace_hint,
-                                      "suggested_project": hinted["canonical_name"]})
-                    continue
-                if not hinted:
-                    current_names = {project["canonical_name"].casefold(),
-                                     *(a.casefold() for a in project.get("aliases", []))}
-                    if workspace_hint.casefold() not in current_names:
-                        ambiguous.append({"session": raw.get("external_session_id"), "workspace": workspace_hint,
-                                          "suggested_project": workspace_hint, "reason": "proyecto no registrado"})
-                        continue
-        if not workspace_hint and not raw.get("explicit_project_selection"):
-            ambiguous.append({"session": raw.get("external_session_id"), "reason": "sin metadatos de proyecto ni selección explícita"})
-            continue
-        selected.append(raw)
+    with identity_registry(ProjectIdentityRegistry, read_only=dry_run) as registry:
+        project = registry.register(root)
+        selected, ambiguous, excluded = route_sessions(
+            sessions, project=project, policy=policy, agent_ids=agent_ids,
+            hints=ProjectHints(registry), brain_disabled=brain_refusal(root))
     if dry_run:
         return {"ok": True, "dry_run": True, "project": project, "selected": len(selected),
                 "ambiguous": ambiguous, "excluded": excluded, "sessions": selected}

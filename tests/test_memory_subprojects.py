@@ -223,6 +223,7 @@ def test_subproject_import_routes_its_sessions_and_leaves_the_root_alone(tmp_pat
                  "messages": [{"role": "user", "content": "raíz"}]}]
 
     preview = import_histories(story, sessions, consent=True, dry_run=True)
+    registry.register(story)  # a dry run no longer registers the project it previews
     root_preview = import_histories(root, sessions, consent=True, dry_run=True)
 
     assert [row["external_session_id"] for row in preview["sessions"]] == ["s-story"]
