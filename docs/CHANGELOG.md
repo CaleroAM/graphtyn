@@ -17,6 +17,12 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- La captura de OpenClaw ya no pierde los mensajes que OpenClaw 2026.12 guarda comprimidos
+  (`event_zstd`), que suelen ser los más largos. Antes se saltaban sin aviso; ahora se descomprimen
+  con la biblioteca estándar (Python 3.14) o con el paquete `zstandard`, que pasa a ser dependencia,
+  y como último recurso con el programa `zstd`. Si ninguno está disponible, la sincronización avisa
+  cuántos eventos no pudo leer. La siguiente sincronización recupera los que faltaban sin duplicar los
+  ya guardados. Los eventos que OpenClaw movió a su archivo frío siguen sin leerse.
 - La vista previa de `memory bootstrap` muestra en `sessions` y `count` solo lo que importaría
   `--apply`, con la misma regla que la importación. El resto aparece en `pending`, agrupado por
   proyecto y motivo, y `discovered_count` da el total. Ya no incluye el texto de las
