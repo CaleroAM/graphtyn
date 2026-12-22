@@ -50,6 +50,32 @@ def test_ordinary_code_is_kept(text):
     assert redact_secrets(text) == (text, 0)
 
 
+@pytest.mark.parametrize("template", [
+    "El token del gateway (de `config.json`):\n\n```\n{key}\n```\n\nY si el panel lo pide...",
+    "La clave de la API es `{key}`, guárdala.",
+    "Here is the password:\n{key}",
+    "- **Port:** `18789`\n- **Token:** `{key}`",
+    "| Port | `443` |\n| Token | `{key}` |",
+])
+def test_a_key_pasted_alone_after_a_credential_word_is_redacted(template):
+    text, count = redact_secrets(template.format(key=KEY))
+    assert KEY not in text and "[REDACTED]" in text and count >= 1
+
+
+@pytest.mark.parametrize("text", [
+    f"The commit hash for the token fix:\n```\n{KEY}\n```",
+    f"Build output:\n```\n{KEY}\n```",
+    "The token parser lives in:\n`graphtyn/core/secret_redaction.py`",
+    "Rotate the key:\n`test_secret_redaction_value_is_long`",
+    f"public key:\n{KEY}",
+    f"* **Mensajes clave**: `{KEY}` y `{KEY}`",
+    f"La clave sintética permanece (sesión `{KEY}`)",
+    f"Crea el token y avísame cuando crees **`{KEY}`**",
+])
+def test_lone_values_without_a_credential_context_are_kept(text):
+    assert redact_secrets(text) == (text, 0)
+
+
 def test_short_human_passwords_are_redacted_in_environment_variables():
     assert redact_secrets("DB_PASSWORD=hunter2") == ("DB_PASSWORD=[REDACTED]", 1)
 
