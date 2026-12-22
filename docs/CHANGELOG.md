@@ -11,6 +11,9 @@ compatibles con PEP 440.
   (`vendor_api_…`, GitLab, npm, Hugging Face, Google…), variables como `VENDOR_API_KEY=…` o
   `VENDOR_KEY="…"`, campos JSON como `"x-api-key": "…"` y cabeceras `Authorization: Basic …`. Se
   aplica a lo que se capture o importe desde ahora; lo ya guardado no se reescribe.
+- También oculta una clave pegada sola, sin nombre al lado, cuando el texto justo antes la presenta
+  ("el token del gateway:" seguido de un bloque de código, "la clave de la API es `…`", o una fila
+  `| Token | … |`). No toca hashes, identificadores de sesión o de mensaje ni claves públicas.
 
 ### Corregido
 
