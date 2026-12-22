@@ -562,6 +562,15 @@ def _add_memory_registry_commands(memory_sub: argparse._SubParsersAction) -> Non
                             help="Alias local o ruta remota equivalente al proyecto (repetible)")
     projects_p.add_argument("--separate", action="store_true",
                             help="Da identidad propia a una subcarpeta de otro proyecto registrado")
+    supervise_p = memory_sub.add_parser(
+        "supervise", help="Enciende la captura de los proyectos donde trabaja un agente y la apaga al quedar sin agentes")
+    supervise_p.add_argument("--apply", action="store_true",
+                             help="Arranca y detiene watchers; sin esto solo muestra el plan")
+    supervise_p.add_argument("--grace", type=float, default=120,
+                             help="Segundos sin agentes antes de detener un watcher (predeterminado 120)")
+    supervise_p.add_argument("--agent", action="append", default=[],
+                             help="Nombre de proceso a vigilar (repetible; predeterminado agy, codex, opencode)")
+    supervise_p.add_argument("--interval", type=float, default=30, help="Segundos entre ciclos de cada watcher")
     sync_p = memory_sub.add_parser("sync", help="Importa incrementalmente historiales nuevos o modificados")
     sync_p.add_argument("--provider", default=None, help="Proveedor/adaptador")
     sync_p.add_argument("--source", action="append", default=[])
