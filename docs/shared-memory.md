@@ -308,8 +308,9 @@ El contrato MCP, seguridad y modelo de datos están en
 ## Bootstrap histórico y API v1
 
 `memory bootstrap` descubre primero y sólo importa con `--apply --consent`.
-La vista previa es inmutable y admite `--session ID` repetible para limitarse a
-conversaciones concretas. Los JSONL se procesan por streaming, con límite por
+La vista previa no escribe nada: `sessions` lista lo que se importaría y `pending`
+agrupa las sesiones de otros proyectos o sin proyecto. Admite `--session ID`
+repetible para limitarse a conversaciones concretas. Los JSONL se procesan por streaming, con límite por
 registro, por lo que los historiales multi-GB no se cargan completos en memoria.
 Antigravity reconoce `USER_EXPLICIT`/`MODEL`, usa `brain/<id>` como identidad de
 sesión y toma sólo `logs/transcript.jsonl`, evitando copias compactadas y ruido.
