@@ -22,6 +22,7 @@ from .core.query_log import record_query
 from .core.shared_memory import SharedMemoryStore
 from .core.storage import data_home, project_store_dir
 from .core.memory_scope import resolve_memory_scope
+from .core.project_context_tool import personal_folder_refusal, project_context_tool
 from .core.history_import import configured_sources, _agent_id_matches
 from .core.source_evidence import attach_source_evidence, elided_bodies
 from .core.lean_package import lean_payload, serialized_tokens as _serialized_tokens, trim_operations
@@ -991,6 +992,8 @@ def run_mcp_server(workspace: Path, tool_profile: str = "full", *, preload_index
             params = req.get("params", {})
             name = params.get("name")
             args = params.get("arguments", {})
+            if refusal := personal_folder_refusal(workspace, str(name or ""), args, home=data_home()):
+                return _mcp_text(req_id, refusal)
             if str(name or "").startswith("graph_") and name != "graph_register_project":
                 _validate_expected_project(_graph_workspace(workspace, args), args)
             elif str(name or "").startswith("memory_") or name == "project_doctor":
@@ -1232,37 +1235,7 @@ def run_mcp_server(workspace: Path, tool_profile: str = "full", *, preload_index
                 result["workspace"] = str(workspace.resolve())
                 return _mcp_text(req_id, result)
             elif name == "memory_project_context":
-                from .core.openclaw_project_routing import resolve_registered_project
-                resolution = resolve_registered_project(str(args.get("project") or ""), home=data_home())
-                if resolution["status"] != "matched":
-                    return _mcp_text(req_id, {"ok": False, "status": resolution["status"],
-                        "candidates": resolution.get("candidates", []),
-                        "error": ("El proyecto no está registrado o el nombre no coincide exactamente"
-                                  if resolution["status"] == "unresolved" else
-                                  "Hay varios proyectos con ese nombre; especifica su ID o ruta")})
-                target = resolution["project"]
-                requester = str(args.get("requester_agent") or "").strip().casefold()
-                if not requester:
-                    return _mcp_text(req_id, {"ok": False, "error": "requester_agent es obligatorio"})
-                target_path = Path(target["path"]).resolve()
-                project_scope = resolve_memory_scope(target_path)
-                from .core.memory_scope import expand_agent_aliases
-                owners = expand_agent_aliases(project_scope["agent_ids"])
-                requester_aliases = expand_agent_aliases(requester)
-                if project_scope["restricted"] and not (requester_aliases & owners):
-                    return _mcp_text(req_id, {"ok": False, "error": "el agente no está autorizado para este proyecto"})
-                context = SharedMemoryStore(target_path).context(
-                    str(args.get("query") or ""), requester_agent=requester,
-                    token_budget=max(300, min(3000, int(args.get("token_budget") or 1800))),
-                    limit=max(1, min(50, int(args.get("limit") or 8))),
-                    mode=str(args.get("mode") or "continuity"),
-                    include_graph=False,
-                    activity_limit=max(0, min(10, int(args.get("activity_limit")
-                        if args.get("activity_limit") is not None else 3))),
-                    agent_ids=project_scope["agent_ids"] if project_scope["restricted"] else [])
-                return _mcp_text(req_id, {"ok": True,
-                    "project": {"id": target["id"], "name": target["name"], "path": str(target_path)},
-                    "requester_agent": requester, "context": context})
+                return _mcp_text(req_id, project_context_tool(args, home=data_home()))
             elif name == "memory_status":
                 result = memory.status(agent_ids=_memory_scope_agents(workspace, args.get("requester_agent")))
                 result["path"] = str(workspace.resolve())

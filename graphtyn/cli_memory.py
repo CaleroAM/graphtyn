@@ -689,7 +689,8 @@ def _memory_supervise(args, root: Path, parser) -> None:
     result = supervise(apply=args.apply, grace=max(0.0, args.grace), interval=args.interval,
                        agents=tuple(args.agent) or DEFAULT_AGENTS,
                        start_watcher=lambda path, interval: _start_project_memory_watch(path, interval=interval),
-                       active_watcher=_project_sync_watcher)
+                       active_watcher=_project_sync_watcher,
+                       register_under=tuple(args.register_under))
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 def _handle_memory_command(args, root: Path, parser) -> None:

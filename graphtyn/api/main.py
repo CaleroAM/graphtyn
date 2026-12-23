@@ -72,7 +72,8 @@ async def lifespan(_app: FastAPI):
     if _watch_enabled():
         root = Path(os.environ.get("GRAPHTYN_WATCH_PATH", str(DEFAULT_MASTER_DIR))).resolve()
         watch_manager.ensure(root, _index_dir(root))
-    _restore_memory_watchers()
+    if os.environ.get("GRAPHTYN_RESTORE_MEMORY_WATCHERS", "1").lower() not in ("0", "false", "no", "off"):
+        _restore_memory_watchers()
     yield
     watch_manager.stop_all()
 
@@ -406,8 +407,9 @@ def _memory_principal(authorization: str | None) -> dict | None:
     for token, config in tokens.items():
         if supplied and hmac.compare_digest(supplied, str(token)):
             if isinstance(config, dict):
+                from ..core.openclaw_agent_tokens import token_projects
                 role = str(config.get("role") or "reader")
-                projects = [str(Path(p).expanduser().resolve()) for p in config.get("projects", [])]
+                projects = token_projects(config)
             else:
                 role, projects = str(config), []
             return {"role": role if role in _ROLE_LEVEL else "reader", "projects": projects,
@@ -2815,10 +2817,13 @@ def _http_project_context_tool(req_id, args: dict, authorization: str | None) ->
     try:
         resolution = resolve_registered_project(str(args.get("project") or ""), home=_index_store())
         if resolution["status"] != "matched":
+            from ..core.openclaw_project_routing import readable_projects
             data = {
                 "ok": False,
                 "status": resolution["status"],
                 "candidates": resolution.get("candidates", []),
+                "available_projects": readable_projects(
+                    (_memory_principal(authorization) or {}).get("projects"), home=_index_store()),
                 "error": ("El proyecto no está registrado o el nombre no coincide exactamente"
                           if resolution["status"] == "unresolved" else
                           "Hay varios proyectos con ese nombre; especifica su ID o ruta"),

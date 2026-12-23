@@ -36,15 +36,18 @@ def test_each_agent_gets_a_bound_reader_token_limited_to_its_own_stores(tmp_path
     code, brains, agents = _stores(tmp_path)
     tokens_file = tmp_path / "tokens.json"
 
-    first = per_agent.ensure_agent_tokens(tokens_file, "openclaw-x", agents, [str(code)])
-    again = per_agent.ensure_agent_tokens(tokens_file, "openclaw-x", agents, [str(code)])
+    first = per_agent.ensure_agent_tokens(tokens_file, "openclaw-x", agents)
+    again = per_agent.ensure_agent_tokens(tokens_file, "openclaw-x", agents)
     saved = json.loads(tokens_file.read_text(encoding="utf-8"))
 
     assert first == again and len(set(first.values())) == 3
     assert saved[first["nexus"]] == {"role": "reader", "agent_id": "openclaw/nexus", "installation": "openclaw-x",
-                                     "projects": [str(code), str(brains / "nexus"), str(brains / "nexus-shared")]}
-    assert saved[first["video"]]["projects"] == [str(code)]
-    assert str(brains / "nexus") not in saved[first["career"]]["projects"]
+                                     "projects": [str(brains / "nexus"), str(brains / "nexus-shared")],
+                                     "registered_projects": True}
+    assert per_agent.token_projects(saved[first["nexus"]]) == [
+        str(code), str(brains / "nexus"), str(brains / "nexus-shared")]
+    assert per_agent.token_projects(saved[first["video"]]) == [str(code)]
+    assert str(brains / "nexus") not in per_agent.token_projects(saved[first["career"]])
     assert oct(os.stat(tokens_file).st_mode & 0o777) == "0o600"
 
 
@@ -127,3 +130,24 @@ def test_the_ssh_writer_keeps_the_mode_and_writes_the_backup(tmp_path, monkeypat
     assert json.loads(config_path.read_text(encoding="utf-8")) == {"new": True}
     assert stat.S_IMODE(config_path.stat().st_mode) == 0o600
     assert json.loads(open(written["backup"], encoding="utf-8").read()) == {"old": True}
+
+
+def test_a_project_registered_later_is_readable_without_a_new_token(tmp_path, monkeypatch):
+    from graphtyn.api import main as api_main
+
+    code, _brains, agents = _stores(tmp_path)
+    tokens_file = tmp_path / "tokens.json"
+    issued = per_agent.ensure_agent_tokens(tokens_file, "openclaw-x", agents)
+    tokens = json.loads(tokens_file.read_text(encoding="utf-8"))
+    tokens["fixed"] = {"role": "reader", "agent_id": "openclaw/old", "projects": [str(code)]}
+    tokens_file.write_text(json.dumps(tokens), encoding="utf-8")
+    monkeypatch.setenv("GRAPHTYN_MEMORY_TOKENS_FILE", str(tokens_file))
+    later = tmp_path / "later-project"
+    later.mkdir()
+    registry = data_home() / "registered_projects.json"
+    registry.write_text(json.dumps([*json.loads(registry.read_text(encoding="utf-8")),
+                                    {"name": "later", "path": str(later)}]), encoding="utf-8")
+
+    assert str(later.resolve()) in api_main._memory_principal("Bearer " + issued["career"])["projects"]
+    # A token issued with a fixed list keeps it.
+    assert api_main._memory_principal("Bearer fixed")["projects"] == [str(code)]
