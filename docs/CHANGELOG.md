@@ -5,6 +5,12 @@ compatibles con PEP 440.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `graphtyn memory supervise` enciende la captura de memoria del proyecto donde trabaja un agente
+  de programación y la apaga cuando el proyecto lleva un rato sin agentes. Pensado para un
+  temporizador; solo detiene los watchers que él mismo arrancó. Linux.
+
 ### Seguridad
 
 - La memoria ya no guarda credenciales que el filtro no reconocía: claves con prefijo de proveedor
