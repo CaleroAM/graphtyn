@@ -77,3 +77,40 @@ def test_judges_leave_no_conversation_in_the_users_history(tmp_path, monkeypatch
     assert (tmp_path / "agy-home" / ".gemini" / "antigravity-cli" / "antigravity-oauth-token").read_text() == "token"
     assert "--ephemeral" in judge.JUDGES["gpt"]("p", "/w")
     assert "--no-session-persistence" in judge.TIEBREAK["claude"]("p", "/w")
+
+
+def test_opencode_runs_get_only_their_arm_servers(tmp_path):
+    isolation = _module("opencode_isolation")
+    global_dir = tmp_path / "global"
+    global_dir.mkdir()
+    (global_dir / "opencode.json").write_text(json.dumps({"mcp": {"servers": {
+        "graphtyn": {"type": "local", "command": ["graphtyn", "mcp"], "disabled": False},
+        "unityMCP": {"type": "remote", "url": "http://127.0.0.1:8080/mcp", "disabled": False}}}}))
+    (global_dir / "opencode.jsonc").write_text('{\n  // comments are not JSON\n}')
+
+    baseline = isolation.isolated_config({"mcp": {"unityMCP": {"enabled": False}, "graphify": {"enabled": False}}},
+                                         global_dir)
+    treatment = isolation.isolated_config({"mcp": {"graphtyn_benchmark": {
+        "type": "local", "command": ["graphtyn", "mcp", "--path", "/w"], "enabled": True}}}, global_dir)
+
+    assert baseline["mcp"] == {
+        "graphtyn": {"type": "local", "command": ["graphtyn", "mcp"], "enabled": False},
+        "unityMCP": {"type": "remote", "url": "http://127.0.0.1:8080/mcp", "enabled": False}}
+    assert treatment["mcp"]["graphtyn"]["enabled"] is False
+    assert treatment["mcp"]["graphtyn_benchmark"]["enabled"] is True
+
+
+def test_the_opencode_project_config_is_put_back_after_the_run(tmp_path):
+    isolation = _module("opencode_isolation")
+    empty = tmp_path / "no-global"
+    project = tmp_path / "project"
+    project.mkdir()
+
+    with isolation.project_config(project, {"mcp": {}}, empty) as written:
+        assert json.loads(written.read_text()) == {"mcp": {}}
+    assert not (project / "opencode.json").exists()
+
+    (project / "opencode.json").write_text('{"own": true}')
+    with isolation.project_config(project, {"mcp": {}}, empty):
+        pass
+    assert (project / "opencode.json").read_text() == '{"own": true}'

@@ -395,3 +395,32 @@ def test_antigravity_hook_evidence_reads_the_injection_from_its_transcript(tmp_p
     assert _MODULE.antigravity_hook_evidence([{"event": "init", "conversation_id": "c1"}]) == {
         "conversation_id": "c1", "context_injected": True, "injected_characters": [20]}
     assert _MODULE.antigravity_hook_evidence([])["context_injected"] is False
+
+
+def test_an_opencode_baseline_turns_off_the_global_graphtyn_server(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".config" / "opencode").mkdir(parents=True)
+    (home / ".config" / "opencode" / "opencode.json").write_text(json.dumps({"mcp": {
+        "graphtyn": {"type": "local", "command": ["graphtyn", "mcp"], "enabled": True}}}))
+    monkeypatch.setenv("HOME", str(home))
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    seen = {}
+
+    class Done:
+        returncode, stdout, stderr = 0, "", ""
+
+    def fake_run(command, **kwargs):
+        seen["config"] = json.loads((workspace / "opencode.json").read_text(encoding="utf-8"))
+        return Done()
+
+    monkeypatch.setattr(_MODULE.subprocess, "run", fake_run)
+    task = {"id": "t1", "request": "¿Qué hace?", "intent": "overview"}
+    try:
+        _MODULE.run_cell("opencode", "m", task, False, workspace, workspace, tmp_path / "dest", 30,
+                         Path("graphtyn"))
+    except Exception:
+        pass  # result parsing of the fake run is irrelevant here
+
+    assert seen["config"]["mcp"]["graphtyn"]["enabled"] is False
+    assert "graphtyn_benchmark" not in seen["config"]["mcp"]
