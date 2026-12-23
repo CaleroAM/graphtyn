@@ -848,3 +848,29 @@ def test_mcp_memory_project_context_authorizes_agent_aliases(workspace, tmp_path
     assert result["ok"] is True
     assert result["project"]["name"] == "MyProject"
     assert result["context"]["memories"][0]["title"] == "Título"
+
+
+def test_a_server_started_in_the_home_folder_asks_for_a_project(tmp_path):
+    home = tmp_path / "home"
+    project = home / "work" / "app"
+    project.mkdir(parents=True)
+    state = home / ".graphtyn"
+    state.mkdir()
+    (state / "registered_projects.json").write_text(json.dumps([{
+        "id": "app", "name": "app", "path": str(project), "space_type": "project"}]), encoding="utf-8")
+
+    _, responses = _mcp_call(home, [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "graph_query_intent", "arguments": {"query": "¿Qué hace el proyecto?"}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+            "name": "memory_context", "arguments": {"query": "decisiones", "requester_agent": "agy"}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+            "name": "memory_project_context", "arguments": {
+                "project": "app", "query": "decisiones", "requester_agent": "agy"}}},
+    ], env={"HOME": str(home), "GRAPHTYN_HOME": str(state)})
+    graph, memory, named = (json.loads(r["result"]["content"][0]["text"]) for r in responses)
+
+    assert graph["code"] == memory["code"] == "no_project"
+    assert graph["available_projects"] == [{"id": "app", "name": "app"}]
+    assert named["ok"] is True and named["project"]["name"] == "app"
+    assert not (home / ".graphtyn" / "index.json").exists()

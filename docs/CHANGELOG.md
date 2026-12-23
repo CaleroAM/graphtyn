@@ -17,6 +17,9 @@ compatibles con PEP 440.
   puede leer (`available_projects`).
 - `graphtyn serve --no-memory-watchers` inicia sin reactivar las capturas continuas guardadas desde el
   dashboard.
+- Un servidor `graphtyn mcp` registrado una vez para todos los proyectos y abierto en la carpeta
+  personal ya no indexa toda la carpeta ni lee un almacén que no es de ningún proyecto: pide la ruta
+  del proyecto o el nombre para `memory_project_context`, y lista los proyectos registrados.
 - `graphtyn memory supervise` enciende la captura de memoria del proyecto donde trabaja un agente
   de programación y la apaga cuando el proyecto lleva un rato sin agentes. Pensado para un
   temporizador; solo detiene los watchers que él mismo arrancó. Linux.
