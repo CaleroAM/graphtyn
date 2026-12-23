@@ -20,6 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from opencode_isolation import isolated_config  # noqa: E402
+
 
 CLIENTS = ("opencode", "codex", "antigravity", "claude")
 BENCHMARK_MCP_PROFILE = "query"
@@ -649,6 +654,11 @@ def run_cell(client: str, model: str, task: dict, treatment: bool, workspace: Pa
             instructions.write_text(system_prompt + "\n", encoding="utf-8")
         env["OPENCODE_CONFIG_CONTENT"] = opencode_config(treatment, workspace, graphtyn_executable,
                                                          full_payload, instructions)
+        # OpenCode 2.x ignores the variable and reads the working folder's opencode.json instead,
+        # along with the global config, whose servers would otherwise reach both arms.
+        (workspace / "opencode.json").write_text(
+            json.dumps(isolated_config(json.loads(env["OPENCODE_CONFIG_CONTENT"])), ensure_ascii=False),
+            encoding="utf-8")
     expected_hook = expected_hook_context(client, workspace, task["request"], graphtyn_executable) if prefetch else None
     if client == "claude":
         # Expose MCP tools directly (as in the other clients) and keep cross-run

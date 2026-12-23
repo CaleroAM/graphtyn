@@ -36,6 +36,11 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- Los benchmarks con OpenCode vuelven a aplicar la configuración de cada grupo. OpenCode 2.x ignora
+  `OPENCODE_CONFIG_CONTENT`, así que el grupo con Graphtyn corría sin su servidor y ambos grupos
+  recibían los servidores de la configuración global del usuario. La configuración se escribe ahora
+  en el `opencode.json` de la carpeta de trabajo, con los servidores globales que el grupo no usa
+  desactivados; en un proyecto real se restaura el archivo anterior al terminar cada tarea.
 - La captura de Claude Code ya no guarda como mensajes nuevos las copias de la conversación que
   Claude Code registra al enviar cada petición (`api-request-blob`). Llegaban sin fecha, con la del
   momento de importarlas, y a veces con instrucciones del sistema; en una sesión larga eran cerca de
