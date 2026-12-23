@@ -941,3 +941,40 @@ def test_preview_reuses_an_unchanged_transcript_and_rereads_a_changed_one(tmp_pa
     assert len(parsed) == 2
     assert third["sessions"][0]["message_count"] == 2
     assert third["sessions"][0]["fingerprint"] != second["sessions"][0]["fingerprint"]
+
+
+def _claude_transcript_with_request_copy(path: Path) -> Path:
+    turn = {"sessionId": "s-1", "cwd": "/work/app"}
+    rows = [
+        {**turn, "type": "user", "uuid": "u1", "timestamp": "2026-12-06T18:14:20Z",
+         "message": {"role": "user", "content": "Revisa la licencia de los efectos"}},
+        {**turn, "type": "assistant", "uuid": "a1", "timestamp": "2026-12-06T18:14:26Z",
+         "message": {"role": "assistant", "content": [{"type": "text", "text": "La licencia permite uso comercial."}]}},
+        # Claude Code logs the request it sent: earlier turns again, without id or time.
+        {"type": "api-request-blob", "sessionId": "s-1", "hash": "h1",
+         "message": {"role": "user", "content": "Revisa la licencia de los efectos"}},
+        {"type": "api-request-blob", "sessionId": "s-1", "hash": "h2",
+         "message": {"role": "assistant", "content": [{"type": "text", "text": "La licencia permite uso comercial."}]}},
+        # A message typed while Claude was still working exists only as this attachment.
+        {**turn, "type": "attachment", "uuid": "q1", "timestamp": "2026-12-06T18:15:00Z",
+         "attachment": {"type": "queued_command", "prompt": "Y revisa también la de las fuentes",
+                        "commandMode": "prompt"}},
+    ]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return path
+
+
+def test_claude_request_copies_are_not_read_as_new_messages(tmp_path):
+    from graphtyn.core.history_stream import preview_jsonl
+
+    path = _claude_transcript_with_request_copy(tmp_path / "s-1.jsonl")
+
+    [session] = parse_history_file(path, "claude")
+    assert [(m["role"], m["content"]) for m in session.messages] == [
+        ("user", "Revisa la licencia de los efectos"),
+        ("assistant", "La licencia permite uso comercial."),
+        ("user", "Y revisa también la de las fuentes"),
+    ]
+    assert all(m["metadata"].get("occurred_at") for m in session.messages)
+    assert session.messages[-1]["metadata"]["source_message_id"] == "q1"
+    assert preview_jsonl(path, "claude")["sessions"][0]["message_count"] == 3

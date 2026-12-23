@@ -266,8 +266,29 @@ def _is_message_envelope(value: dict[str, Any]) -> bool:
             and "content" not in value and "text" not in value)
 
 
+# Claude Code also logs each request it sends to the model ("api-request-blob"), which repeats
+# earlier turns without their id or time; read as turns they come back as new, undated messages.
+_CLAUDE_REQUEST_COPIES = {"api-request", "api-request-blob"}
+
+
+def _queued_claude_message(value: dict[str, Any]) -> dict[str, Any] | None:
+    """A message typed while Claude Code was still working is kept only as a queued_command attachment."""
+    attachment = value.get("attachment")
+    if value.get("type") != "attachment" or not isinstance(attachment, dict) \
+            or attachment.get("type") != "queued_command" or not isinstance(attachment.get("prompt"), str):
+        return None
+    return {key: value[key] for key in ("uuid", "timestamp", "sessionId", "cwd", "gitBranch") if key in value} \
+        | {"type": "user", "role": "user", "content": attachment["prompt"]}
+
+
 def _walk_records(value: Any) -> Iterable[dict[str, Any]]:
     if isinstance(value, dict):
+        if value.get("type") in _CLAUDE_REQUEST_COPIES:
+            return
+        queued = _queued_claude_message(value)
+        if queued is not None:
+            yield queued
+            return
         yield value
         if _is_message_envelope(value):
             # The envelope already exposes the nested message with its id and

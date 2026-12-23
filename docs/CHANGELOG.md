@@ -17,6 +17,11 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- La captura de Claude Code ya no guarda como mensajes nuevos las copias de la conversación que
+  Claude Code registra al enviar cada petición (`api-request-blob`). Llegaban sin fecha, con la del
+  momento de importarlas, y a veces con instrucciones del sistema; en una sesión larga eran cerca de
+  una cuarta parte de los mensajes. Los mensajes que el usuario escribe mientras Claude sigue
+  trabajando ahora se leen de su propio registro, con su fecha. Lo ya guardado no se reescribe.
 - La captura de OpenClaw ya no pierde los mensajes que OpenClaw 2026.12 guarda comprimidos
   (`event_zstd`), que suelen ser los más largos. Antes se saltaban sin aviso; ahora se descomprimen
   con la biblioteca estándar (Python 3.14) o con el paquete `zstandard`, que pasa a ser dependencia,
