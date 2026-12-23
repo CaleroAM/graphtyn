@@ -683,12 +683,21 @@ def _memory_claude_capture(args, root: Path, parser) -> None:
         update_agent_manifest(root, claude_capture={"enabled": False})
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
+def _memory_supervise(args, root: Path, parser) -> None:
+    from .cli import _project_sync_watcher, _start_project_memory_watch
+    from .core.memory_supervisor import DEFAULT_AGENTS, supervise
+    result = supervise(apply=args.apply, grace=max(0.0, args.grace), interval=args.interval,
+                       agents=tuple(args.agent) or DEFAULT_AGENTS,
+                       start_watcher=lambda path, interval: _start_project_memory_watch(path, interval=interval),
+                       active_watcher=_project_sync_watcher)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
 def _handle_memory_command(args, root: Path, parser) -> None:
     handlers = {
         "brain-init": _memory_brain_init, "consolidate": _memory_consolidate,
         "scope": _memory_scope, "alias-import": _memory_alias_import,
         "stores": _memory_stores, "bootstrap": _memory_bootstrap,
-        "projects": _memory_projects, "sync": _memory_sync,
+        "projects": _memory_projects, "sync": _memory_sync, "supervise": _memory_supervise,
         "sources": _memory_sources, "agents": _memory_agents,
         "save": _memory_save, "reflect": _memory_reflect,
         "claude-hook": _memory_claude_hook, "claude-capture": _memory_claude_capture,

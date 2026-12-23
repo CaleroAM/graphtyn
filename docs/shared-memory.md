@@ -407,6 +407,25 @@ watcher persistente y su heartbeat aparece en `memory status`. MCP
 `memory_ingest_turn` continúa disponible para checkpoints explícitos. Todos los
 caminos deduplican, sanean secretos y generan embeddings locales.
 
+### Captura solo mientras un agente trabaja
+
+`graphtyn memory supervise --apply` enciende la captura de un proyecto cuando
+un agente de programación (`agy`, `codex`, `opencode` o `claude`; cámbialos con `--agent`)
+está abierto dentro de él y la apaga cuando lleva `--grace` segundos sin
+ninguno (120 por omisión). El proyecto es la carpeta del agente o su carpeta
+superior más cercana que ya tenga memoria activada; una subcarpeta separada con
+`memory projects --separate` tiene su propia captura. La carpeta personal no
+cuenta como proyecto. Sin `--apply` solo muestra lo que haría.
+
+Está pensado para ejecutarse desde un temporizador cada pocos segundos. Solo
+detiene los watchers que él mismo arrancó y nunca un proceso cuyo pid se haya
+reutilizado; un watcher abierto a mano o desde el dashboard se respeta. Dentro
+de un servicio de systemd cada watcher corre en su propia unidad
+`graphtyn-capture-*`, para que siga vivo cuando el servicio del supervisor
+termina. Detecta los agentes leyendo `/proc`, así que solo funciona en Linux.
+En un proyecto con el hook de captura de Claude Code activado, Claude no cuenta,
+para que sus turnos no entren dos veces.
+
 Inicializa y registra un cerebro con propietario explícito:
 
 ```bash
