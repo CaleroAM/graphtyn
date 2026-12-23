@@ -447,11 +447,15 @@ def test_http_mcp_project_context_rejects_ambiguous_name_and_out_of_scope_token(
 
     ambiguous = call("CRM")
     denied = call("crm-b")
+    unknown = json.loads(call("Proyecto que no existe")["content"][0]["text"])
 
     assert ambiguous["isError"] is True
     assert json.loads(ambiguous["content"][0]["text"])["status"] == "ambiguous"
     assert denied["isError"] is True
     assert "no permite este proyecto" in json.loads(denied["content"][0]["text"])["error"]
+    # An unknown name lists the projects this token may read, and only those.
+    assert unknown["status"] == "unresolved"
+    assert [item["name"] for item in unknown["available_projects"]] == ["CRM Operadores"]
 
 
 def test_memory_http_correct_and_forget_enforce_author(tmp_path, monkeypatch):
@@ -1060,3 +1064,22 @@ def test_registered_memory_sync_conflicts_are_reported_without_blocking_other_sp
     assert len(job["result"]["spaces"]) == 2
     assert job["result"]["spaces"][0]["code"] == "memory_store_conflict"
     assert job["result"]["spaces"][1]["path"] == str(healthy)
+
+
+def test_serve_can_start_without_restoring_saved_memory_watchers(monkeypatch):
+    import asyncio
+
+    restored = []
+    monkeypatch.setattr(api_main, "_restore_memory_watchers", lambda: restored.append(True))
+    monkeypatch.setattr(api_main, "_ensure_reindex_jobs_ready", lambda: None)
+
+    async def run_lifespan():
+        async with api_main.lifespan(api_main.app):
+            pass
+
+    monkeypatch.setenv("GRAPHTYN_RESTORE_MEMORY_WATCHERS", "0")
+    asyncio.run(run_lifespan())
+    assert restored == []
+    monkeypatch.delenv("GRAPHTYN_RESTORE_MEMORY_WATCHERS")
+    asyncio.run(run_lifespan())
+    assert restored == [True]

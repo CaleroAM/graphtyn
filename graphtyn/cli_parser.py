@@ -571,6 +571,9 @@ def _add_memory_registry_commands(memory_sub: argparse._SubParsersAction) -> Non
     supervise_p.add_argument("--agent", action="append", default=[],
                              help="Nombre de proceso a vigilar (repetible; predeterminado agy, codex, opencode)")
     supervise_p.add_argument("--interval", type=float, default=30, help="Segundos entre ciclos de cada watcher")
+    supervise_p.add_argument("--register-under", action="append", default=[], metavar="CARPETA",
+                             help="Activa la memoria de un proyecto nuevo dentro de esta carpeta de proyectos "
+                                  "la primera vez que un agente trabaja en él (repetible)")
     sync_p = memory_sub.add_parser("sync", help="Importa incrementalmente historiales nuevos o modificados")
     sync_p.add_argument("--provider", default=None, help="Proveedor/adaptador")
     sync_p.add_argument("--source", action="append", default=[])
@@ -676,6 +679,9 @@ def _add_integration_commands(subparsers: argparse._SubParsersAction) -> None:
     serve_p = subparsers.add_parser("serve", help="Inicia el demonio HTTP local")
     serve_p.add_argument("--reload", action="store_true", help="Habilitar recarga automática en vivo")
     serve_p.add_argument("--watch", action="store_true", help="Reindexa automáticamente proyectos al cambiar archivos")
+    serve_p.add_argument("--no-memory-watchers", action="store_true",
+                         help="No reactiva al iniciar las capturas continuas guardadas desde el dashboard "
+                              "(útil cuando `memory supervise` ya enciende la captura según los agentes)")
     serve_p.add_argument("--mcp-token", default=None, help="Activa MCP HTTP con este token Bearer (preferible: GRAPHTYN_MCP_TOKEN)")
     serve_p.add_argument("--host", action="append", default=None,
                          help="Interfaz de escucha, repetible o separada por comas (predeterminado: 127.0.0.1)")

@@ -162,6 +162,16 @@ def resolve_registered_project(hint: str, *, targets: list[dict[str, Any]] | Non
             "candidates": candidates}
 
 
+def readable_projects(allowed: list[str] | None, *, home: Path | None = None) -> list[dict[str, str]]:
+    """Registered projects a caller may read, so an agent can tell which names exist.
+
+    ``allowed`` is the caller's token scope; an empty or missing scope means every project.
+    """
+    permitted = set(allowed or [])
+    return [{"id": item.get("id"), "name": item.get("name")} for item in registered_project_targets(home=home)
+            if not permitted or item.get("path") in permitted]
+
+
 def _alias_in_text(text: str, alias: str) -> bool:
     normalized_text = _normalize_label(text)
     if not normalized_text or not alias:

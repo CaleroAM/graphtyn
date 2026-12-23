@@ -426,6 +426,20 @@ termina. Detecta los agentes leyendo `/proc`, así que solo funciona en Linux.
 En un proyecto con el hook de captura de Claude Code activado, Claude no cuenta,
 para que sus turnos no entren dos veces.
 
+Con `--register-under ~/proyectos` (repetible), un proyecto nuevo dentro de esa
+carpeta no necesita que alguien active su memoria: la primera vez que un agente
+trabaja en él, el supervisor lo registra como proyecto compartido, abierto a
+todos los agentes, y su primer ciclo de captura importa las conversaciones que
+ya se habían hecho en esa carpeta. El proyecto es la carpeta más alta con `.git`
+entre la carpeta de proyectos y la del agente, de modo que una subcarpeta o un
+worktree cuentan como su repositorio; sin `.git`, la subcarpeta directa. Las
+conversaciones de un agente abierto fuera de cualquier proyecto, por ejemplo en
+la carpeta personal, no tienen proyecto y no se asignan.
+
+Si `graphtyn serve` atiende a agentes remotos mientras el supervisor captura,
+`--no-memory-watchers` evita que al iniciar reactive las capturas continuas
+guardadas desde el dashboard, que correrían haya o no agentes.
+
 Inicializa y registra un cerebro con propietario explícito:
 
 ```bash
