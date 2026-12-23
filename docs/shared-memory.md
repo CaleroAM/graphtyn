@@ -436,6 +436,12 @@ worktree cuentan como su repositorio; sin `.git`, la subcarpeta directa. Las
 conversaciones de un agente abierto fuera de cualquier proyecto, por ejemplo en
 la carpeta personal, no tienen proyecto y no se asignan.
 
+Un cliente puede registrar `graphtyn mcp` una sola vez, sin `--path`: el servidor
+toma la carpeta donde se abre el agente. Si el agente se abre en la carpeta
+personal, las herramientas del grafo piden `path` y las de memoria remiten a
+`memory_project_context` con el nombre del proyecto, en lugar de indexar toda la
+carpeta personal.
+
 Si `graphtyn serve` atiende a agentes remotos mientras el supervisor captura,
 `--no-memory-watchers` evita que al iniciar reactive las capturas continuas
 guardadas desde el dashboard, que correrían haya o no agentes.
