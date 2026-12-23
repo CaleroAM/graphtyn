@@ -80,6 +80,39 @@ def nearest_memory_project(folder: str | Path, *, home: Path | None = None,
     return None
 
 
+def project_root_under(root: str | Path, folder: str | Path) -> Path | None:
+    """The project a folder belongs to inside a folder of projects, or None outside it.
+
+    It is the shallowest folder with a ``.git`` between the two, so a worktree or a subfolder maps
+    to its repository and grouping folders without one are skipped; failing that, the direct child
+    of ``root``.
+    """
+    root, folder = Path(root).expanduser().resolve(), Path(folder).resolve()
+    if root not in folder.parents:
+        return None
+    chain = [folder, *folder.parents]
+    below = list(reversed(chain[:chain.index(root)]))  # root's child first, folder last
+    return next((path for path in below if (path / ".git").exists()), below[0])
+
+
+def register_memory_project(project: Path) -> None:
+    """Register a folder as a shared project, open to every agent, and create its store."""
+    from .shared_memory import SharedMemoryStore
+    registry = data_home() / "registered_projects.json"
+    try:
+        rows = json.loads(registry.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        rows = []
+    if not isinstance(rows, list):
+        raise ValueError("registered_projects.json must contain a list")
+    if not any(isinstance(row, dict) and row.get("path")
+               and Path(str(row["path"])).expanduser().resolve() == project for row in rows):
+        rows.append({"id": project.name, "name": project.name, "path": str(project),
+                     "mode": "single_folder", "space_type": "project", "agent_ids": []})
+        atomic_write_json(registry, rows)
+    SharedMemoryStore(project).status()
+
+
 def _is_our_watcher(pid: int, root: str, proc: Path) -> bool:
     """True only for a live ``memory sync --watch`` of this exact project, so a reused pid is never killed."""
     try:
@@ -201,23 +234,57 @@ def launch_under_systemd(root: Path, interval: float,
     return {"active": False, "error": "the watcher did not report a heartbeat", "unit": unit}
 
 
+def _new_projects(agents: list[dict[str, Any]], roots: tuple[str, ...]) -> dict[str, Path]:
+    """Agent folders inside a folder of projects whose project has no memory yet."""
+    found = {}
+    for agent in agents:
+        if nearest_memory_project(agent["cwd"]) is not None:
+            continue
+        project = next((p for p in (project_root_under(root, agent["cwd"]) for root in roots) if p), None)
+        if project is not None:
+            found[agent["cwd"]] = project
+    return found
+
+
 def supervise(*, apply: bool, grace: float, agents: tuple[str, ...], interval: float,
               start_watcher: Callable[[Path, float], dict],
-              active_watcher: Callable[[Path], dict | None]) -> dict[str, Any]:
-    """One supervisor pass; the state file only changes with ``apply``."""
+              active_watcher: Callable[[Path], dict | None],
+              register_under: tuple[str, ...] = ()) -> dict[str, Any]:
+    """One supervisor pass; the state file only changes with ``apply``.
+
+    With ``register_under``, a project inside one of those folders gets its memory turned on the
+    first time an agent works in it; its first capture cycle then imports the earlier
+    conversations held in that folder.
+    """
     if not Path("/proc").is_dir():
         return {"ok": False, "error": "agent detection needs /proc (Linux)"}
+    found = running_agents(agents)
+    new = _new_projects(found, register_under)
+    registered, register_errors = [], []
+    for project in sorted(set(new.values())):
+        if not apply:
+            registered.append({"project": str(project), "planned": True})
+            continue
+        try:
+            register_memory_project(project)
+            registered.append({"project": str(project)})
+        except (OSError, ValueError) as exc:
+            register_errors.append({"project": str(project), "error": f"could not register: {exc}"})
+    planned = {cwd: project for cwd, project in new.items() if not apply}
     path = state_file()
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         state = {}
     new_state, report = reconcile(
-        running_agents(agents), state, now=time.time(), grace=grace, apply=apply,
+        found, state, now=time.time(), grace=grace, apply=apply,
+        project_of=lambda cwd: planned.get(cwd) or nearest_memory_project(cwd),
         active_watcher=active_watcher, captured_elsewhere=_hook_captures,
         start_watcher=lambda root: (launch_under_systemd(root, interval, active_watcher)
                                     or start_watcher(root, interval)),
         stop_watcher=_terminate)
     if apply:
         atomic_write_json(path, new_state)
-    return {"ok": not report["errors"], "apply": apply, "grace_seconds": grace, **report}
+    report["errors"] = register_errors + report["errors"]
+    return {"ok": not report["errors"], "apply": apply, "grace_seconds": grace,
+            "registered": registered, **report}

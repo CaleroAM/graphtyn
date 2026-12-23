@@ -352,7 +352,7 @@ def configure_per_agent_mcp(installation_id: str, tokens_file: Path, *, mcp_url:
     registered = {row["id"]: row for row in installation.get("agents") or []}
     agents = [{**registered.get(row["id"], {}), "id": row["id"]} for row in _agent_entries(config)]
     previous = per_agent.shared_token(config)
-    tokens = per_agent.ensure_agent_tokens(tokens_file, installation_id, agents, per_agent.code_projects())
+    tokens = per_agent.ensure_agent_tokens(tokens_file, installation_id, agents)
     written = write_openclaw_config(installation, per_agent.per_agent_config(config, url, tokens))
     if not written["ok"]:
         return {"ok": False, "reason": written["reason"]}
@@ -360,7 +360,7 @@ def configure_per_agent_mcp(installation_id: str, tokens_file: Path, *, mcp_url:
     projects = per_agent._read_tokens(tokens_file)
     return {"ok": True, "url": url, "backup": written["backup"],
             "servers": {agent: per_agent.server_name(agent) for agent in tokens},
-            "projects": {agent: len(projects[token]["projects"]) for agent, token in tokens.items()},
+            "projects": {agent: len(per_agent.token_projects(projects[token])) for agent, token in tokens.items()},
             "revoked_shared_token": per_agent.fingerprint(previous) if revoked else None,
             "note": "Las herramientas de cada agente pasan a llamarse graphtyn-<agente>__<herramienta>; "
                     "actualiza las instrucciones que citen graphtyn__<herramienta>."}

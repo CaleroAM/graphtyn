@@ -996,6 +996,8 @@ def _command_serve(args, root: Path, parser) -> None:
         os.environ["GRAPHTYN_WATCH_PATH"] = str(root)
     if args.mcp_token:
         os.environ["GRAPHTYN_MCP_TOKEN"] = args.mcp_token
+    if args.no_memory_watchers:
+        os.environ["GRAPHTYN_RESTORE_MEMORY_WATCHERS"] = "0"
     os.environ["GRAPHTYN_MCP_PATH"] = str(root)
     from .core.process_priority import lower_process_priority
     priority = lower_process_priority(args.priority)

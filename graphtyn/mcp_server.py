@@ -1235,8 +1235,10 @@ def run_mcp_server(workspace: Path, tool_profile: str = "full", *, preload_index
                 from .core.openclaw_project_routing import resolve_registered_project
                 resolution = resolve_registered_project(str(args.get("project") or ""), home=data_home())
                 if resolution["status"] != "matched":
+                    from .core.openclaw_project_routing import readable_projects
                     return _mcp_text(req_id, {"ok": False, "status": resolution["status"],
                         "candidates": resolution.get("candidates", []),
+                        "available_projects": readable_projects(None, home=data_home()),
                         "error": ("El proyecto no está registrado o el nombre no coincide exactamente"
                                   if resolution["status"] == "unresolved" else
                                   "Hay varios proyectos con ese nombre; especifica su ID o ruta")})

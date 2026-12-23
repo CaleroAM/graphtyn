@@ -297,6 +297,13 @@ No hace falta modificar el código base de OpenClaw para capturar conversaciones
 
 El fork local de OpenClaw incluye, además, un adaptador opcional para que el retrieval interno de Nexus use `memory_agent_context` por identidad (`NEXUS_MEMORY_BACKEND=graphtyn`, `GRAPHTYN_INSTALLATION_ID` y `GRAPHTYN_AGENT_IDS_JSON`). Esa extensión no es necesaria para OpenClaw estándar. El adaptador anterior `GRAPHTYN_BRAIN_MAP_JSON` sigue disponible para instalaciones manuales antiguas.
 
+`graphtyn harness openclaw tokens` da a cada agente su propio servidor MCP y un token de lectura con su
+cerebro y su almacén familiar. El token no fija los proyectos de código: lee todos los registrados en el
+momento de cada consulta, así que un proyecto registrado después queda disponible sin emitir el token de
+nuevo. Un token emitido antes con una lista fija la conserva; vuelve a ejecutar el comando para pasarlo al
+modo nuevo (reutiliza los mismos tokens). Si un agente pide un proyecto que no existe,
+`memory_project_context` responde con `available_projects`, los proyectos que ese token puede leer.
+
 Para endurecer el aislamiento remoto, define credenciales MCP distintas por agente con el campo `agent_id` y limita `projects` al cerebro privado y, cuando aplique, al almacén familiar. `GRAPHTYN_OPENCLAW_REQUIRE_AGENT_TOKEN=1` exige credencial ligada al agente para las herramientas de memoria por agente. Un token administrador compartido no es aislamiento de autorización.
 
 ## Verificación y resolución de problemas

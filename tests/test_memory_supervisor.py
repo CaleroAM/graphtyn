@@ -169,3 +169,53 @@ def test_systemd_is_used_only_inside_a_systemd_service(monkeypatch, tmp_path):
     assert result["active"] and result["pid"] == 42 and result["unit"].startswith("graphtyn-capture-")
     assert calls[0][:3] == ["/usr/bin/systemd-run", "--user", "--collect"]
     assert calls[0][calls[0].index("--path") + 1] == str(tmp_path)
+
+
+def test_the_project_of_a_folder_inside_a_folder_of_projects(tmp_path):
+    root = tmp_path / "projects"
+    (root / "group" / "app" / ".git").mkdir(parents=True)
+    (root / "group" / "app" / "src").mkdir()
+    (root / "plain" / "docs").mkdir(parents=True)
+    (root / "repo" / ".git").mkdir(parents=True)
+    (root / "repo" / "worktrees" / "wt").mkdir(parents=True)
+    (root / "repo" / "worktrees" / "wt" / ".git").write_text("gitdir: elsewhere")
+
+    assert sup.project_root_under(root, root / "group" / "app" / "src") == (root / "group" / "app").resolve()
+    assert sup.project_root_under(root, root / "plain" / "docs") == (root / "plain").resolve()
+    assert sup.project_root_under(root, root / "repo" / "worktrees" / "wt") == (root / "repo").resolve()
+    assert sup.project_root_under(root, root) is None
+    assert sup.project_root_under(root, tmp_path) is None
+
+
+def test_a_new_project_is_registered_once_and_open_to_every_agent(tmp_path, monkeypatch):
+    import json
+    from graphtyn.core.shared_memory import existing_store_db
+
+    monkeypatch.setenv("GRAPHTYN_HOME", str(tmp_path / "state"))
+    project = tmp_path / "projects" / "huawei"
+    project.mkdir(parents=True)
+
+    sup.register_memory_project(project.resolve())
+    sup.register_memory_project(project.resolve())
+
+    rows = json.loads((tmp_path / "state" / "registered_projects.json").read_text(encoding="utf-8"))
+    assert rows == [{"id": "huawei", "name": "huawei", "path": str(project.resolve()), "mode": "single_folder",
+                     "space_type": "project", "agent_ids": []}]
+    assert existing_store_db(project) is not None
+
+
+def test_the_preview_only_plans_registration(tmp_path, monkeypatch):
+    monkeypatch.setenv("GRAPHTYN_HOME", str(tmp_path / "state"))
+    root = tmp_path / "projects"
+    (root / "huawei" / "docs").mkdir(parents=True)
+    monkeypatch.setattr(sup, "running_agents", lambda names: [{"pid": 1, "agent": "agy", "cwd": str(root / "huawei" / "docs")}])
+    monkeypatch.setattr(sup, "nearest_memory_project", lambda cwd, **kw: None)
+    started = []
+
+    report = sup.supervise(apply=False, grace=120, agents=("agy",), interval=30,
+                           start_watcher=lambda root, interval: started.append(root) or {"active": True},
+                           active_watcher=lambda root: None, register_under=(str(root),))
+
+    assert report["registered"] == [{"project": str((root / "huawei").resolve()), "planned": True}]
+    assert report["started"] == [{"project": str((root / "huawei").resolve()), "planned": True}]
+    assert started == [] and not (tmp_path / "state" / "registered_projects.json").exists()
