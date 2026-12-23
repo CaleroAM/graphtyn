@@ -7,6 +7,10 @@ import os
 import subprocess
 import time
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from opencode_isolation import project_config  # noqa: E402
 from graphtyn.core.benchmark import syntactically_complete_answer
 
 
@@ -89,10 +93,13 @@ def run_task(project: Path, model: str, variant: str, command: list[str] | None,
     started = time.monotonic()
     timed_out = False
     try:
-        process = subprocess.run(
-            ["opencode", "run", "--model", model, "--format", "json", prompt],
-            cwd=project, env=env, text=True, capture_output=True, timeout=600,
-        )
+        # OpenCode 2.x reads only the working folder's opencode.json; it is written for this run and
+        # whatever the project had is put back afterwards.
+        with project_config(project, json.loads(env["OPENCODE_CONFIG_CONTENT"])):
+            process = subprocess.run(
+                ["opencode", "run", "--model", model, "--format", "json", prompt],
+                cwd=project, env=env, text=True, capture_output=True, timeout=600,
+            )
         stdout = process.stdout
         stderr = process.stderr
         returncode = process.returncode
