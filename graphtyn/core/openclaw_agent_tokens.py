@@ -84,9 +84,23 @@ def _read_tokens(tokens_file: Path) -> dict[str, Any]:
     return tokens
 
 
-def ensure_agent_tokens(tokens_file: Path, installation_id: str, agents: list[dict[str, Any]],
-                        projects: list[str]) -> dict[str, str]:
-    """One reader token per agent, reused on later runs; returns agent id → token."""
+def token_projects(config: dict[str, Any]) -> list[str]:
+    """The stores a token may read now: its own, plus every registered code project when it follows them.
+
+    A token issued with a fixed list keeps that list; projects registered after it were invisible to the
+    agent until its token was issued again.
+    """
+    listed = [str(Path(p).expanduser().resolve()) for p in config.get("projects", [])]
+    return list(dict.fromkeys([*code_projects(), *listed])) if config.get("registered_projects") else listed
+
+
+def ensure_agent_tokens(tokens_file: Path, installation_id: str,
+                        agents: list[dict[str, Any]]) -> dict[str, str]:
+    """One reader token per agent, reused on later runs; returns agent id → token.
+
+    The token lists only the agent's own stores and follows the registered code projects, so a project
+    registered later is readable without issuing the token again.
+    """
     tokens_file = Path(tokens_file).expanduser()
     tokens = _read_tokens(tokens_file)
     issued: dict[str, str] = {}
@@ -96,7 +110,7 @@ def ensure_agent_tokens(tokens_file: Path, installation_id: str, agents: list[di
                       and config.get("agent_id") == bound and config.get("installation") == installation_id),
                      None) or "gto_" + secrets.token_urlsafe(32)
         tokens[token] = {"role": "reader", "agent_id": bound, "installation": installation_id,
-                         "projects": _allowed(agent, projects)}
+                         "projects": _allowed(agent, []), "registered_projects": True}
         issued[agent["id"]] = token
     _write_private_json(tokens_file, tokens)
     return issued

@@ -7,6 +7,19 @@ compatibles con PEP 440.
 
 ### Añadido
 
+- `memory supervise --register-under CARPETA` activa la memoria de un proyecto nuevo dentro de esa
+  carpeta la primera vez que un agente trabaja en él, e importa las conversaciones anteriores hechas
+  ahí. Ya no hace falta pedir que se active la memoria en cada proyecto.
+- Los tokens por agente de OpenClaw leen todos los proyectos registrados en el momento de cada
+  consulta. Antes la lista se fijaba al emitir el token y los proyectos nuevos no le llegaban al
+  agente.
+- Si un agente pide un proyecto que no existe, `memory_project_context` responde con los proyectos que
+  puede leer (`available_projects`).
+- `graphtyn serve --no-memory-watchers` inicia sin reactivar las capturas continuas guardadas desde el
+  dashboard.
+- Un servidor `graphtyn mcp` registrado una vez para todos los proyectos y abierto en la carpeta
+  personal ya no indexa toda la carpeta ni lee un almacén que no es de ningún proyecto: pide la ruta
+  del proyecto o el nombre para `memory_project_context`, y lista los proyectos registrados.
 - `graphtyn memory supervise` enciende la captura de memoria del proyecto donde trabaja un agente
   de programación y la apaga cuando el proyecto lleva un rato sin agentes. Pensado para un
   temporizador; solo detiene los watchers que él mismo arrancó. Linux.
