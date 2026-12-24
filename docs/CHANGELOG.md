@@ -36,6 +36,10 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- Las conversaciones de OpenClaw que inicia el propio OpenClaw (tareas programadas `[cron:…]`, sus
+  avisos de arranque, las finalizaciones de comandos en segundo plano y los avisos `[System]`) ya no
+  se copian a la memoria de un proyecto. Un radar programado que mencionaba "ej. Huawei ICT
+  Competition" como ejemplo terminaba en la memoria de ese proyecto.
 - Los benchmarks con OpenCode vuelven a aplicar la configuración de cada grupo. OpenCode 2.x ignora
   `OPENCODE_CONFIG_CONTENT`, así que el grupo con Graphtyn corría sin su servidor y ambos grupos
   recibían los servidores de la configuración global del usuario. La configuración se escribe ahora
