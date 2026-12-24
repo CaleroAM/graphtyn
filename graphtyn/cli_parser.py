@@ -574,6 +574,10 @@ def _add_memory_registry_commands(memory_sub: argparse._SubParsersAction) -> Non
     supervise_p.add_argument("--register-under", action="append", default=[], metavar="CARPETA",
                              help="Activa la memoria de un proyecto nuevo dentro de esta carpeta de proyectos "
                                   "la primera vez que un agente trabaja en él (repetible)")
+    freshness_p = memory_sub.add_parser(
+        "freshness", help="Revisa, sin modificar nada, qué archivos, líneas y commits citados por la memoria ya no coinciden")
+    freshness_p.add_argument("--path", default=".")
+    freshness_p.add_argument("--examples", type=int, default=20, help="Ejemplos por sección (predeterminado 20)")
     sync_p = memory_sub.add_parser("sync", help="Importa incrementalmente historiales nuevos o modificados")
     sync_p.add_argument("--provider", default=None, help="Proveedor/adaptador")
     sync_p.add_argument("--source", action="append", default=[])
