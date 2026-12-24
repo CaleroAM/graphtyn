@@ -23,7 +23,8 @@ from .storage import data_home
 
 SERVER_PREFIX = "graphtyn-"
 SHARED_SERVER = "graphtyn"
-TOOL_FILTER = {"include": ["memory_project_context", "memory_message_window", "memory_status"]}
+TOOL_FILTER = {"include": ["memory_project_context", "memory_project_note", "memory_message_window",
+                           "memory_status"]}
 _COPIED_KEYS = ("transport", "supportsParallelToolCalls", "connectionTimeoutMs", "requestTimeoutMs", "sslVerify")
 
 

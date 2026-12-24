@@ -268,9 +268,10 @@ def configure_openclaw_mcp(discovered: dict[str, Any], *, mcp_url: str | None = 
                 "reason": "falta GRAPHTYN_MCP_TOKEN para autenticar el servidor MCP"}
     # OpenClaw agents only need the compact, read-only project-memory surface.
     # Keeping capture/admin tools out of the directory reduces tool context and
-    # prevents an answer-only agent from accidentally mutating shared history.
+    # prevents an answer-only agent from accidentally mutating shared history;
+    # memory_project_note only appends a note signed by the token's own agent.
     tool_filter = {"include": [
-        "memory_project_context", "memory_message_window", "memory_status"
+        "memory_project_context", "memory_project_note", "memory_message_window", "memory_status"
     ]}
     if (str(existing.get("url") or "") == url and existing_token == token
             and existing.get("toolFilter") == tool_filter):
