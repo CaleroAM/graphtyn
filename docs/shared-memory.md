@@ -240,6 +240,38 @@ La política administrada solicita contexto antes de usar Git como único regist
 del trabajo anterior y evita volver a ingerir el transcript cuando el watcher ya
 lo captura.
 
+### Mensajes que quedaron viejos
+
+Un mensaje capturado sigue diciendo lo que era cierto cuando se escribió. Cuando
+`memory_context` devuelve uno que cita archivos, `archivo:línea` o commits, le
+añade `evidence_check`:
+
+- `changed_since`: archivos con commits posteriores al mensaje, con el último;
+  sin git, `modified_after` compara la fecha de modificación.
+- `missing_files`: archivos que existieron en el repositorio y ya no están, con
+  el commit que los quitó o movió.
+- `lines_past_end`: líneas citadas más allá del final del archivo.
+- `commits_not_in_repo`: hashes citados junto a una palabra como «commit» que
+  este repositorio no tiene (pueden ser de otro).
+- `unchanged_files`: cuántos archivos citados siguen igual.
+
+Solo anota: el mensaje no se oculta ni se modifica. Una ruta que nunca existió
+en el proyecto, o un nombre de archivo suelto que ya no está, no se reporta,
+porque suele ser de otro proyecto o un archivo generado. Si el mensaje no tiene
+fecha de origen, solo se revisa que los archivos existan. La revisión tiene un
+límite de 1,5 s por consulta; `evidence_freshness.complete` indica si alcanzó.
+
+Para revisar todo el almacén sin modificar nada:
+
+```bash
+graphtyn memory freshness --path .
+```
+
+El informe agrupa los mensajes con avisos, las memorias cuyos archivos
+cambiaron y los `archivo:línea` citados en `AGENTS.md`, `CLAUDE.md`,
+`GEMINI.md` y `MEMORY.md`, con ejemplos que se pueden abrir con
+`memory_message_window`.
+
 ## Dashboard
 
 `Memoria del proyecto` se carga al seleccionar el repositorio y muestra agentes,

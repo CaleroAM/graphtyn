@@ -693,12 +693,18 @@ def _memory_supervise(args, root: Path, parser) -> None:
                        register_under=tuple(args.register_under))
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
+def _memory_freshness(args, root: Path, parser) -> None:
+    from .core.memory_freshness import freshness_report
+    workspace = Path(args.path).expanduser().resolve()
+    print(json.dumps(freshness_report(SharedMemoryStore(workspace), workspace, examples=max(0, args.examples)),
+                     ensure_ascii=False, indent=2))
+
 def _handle_memory_command(args, root: Path, parser) -> None:
     handlers = {
         "brain-init": _memory_brain_init, "consolidate": _memory_consolidate,
         "scope": _memory_scope, "alias-import": _memory_alias_import,
         "stores": _memory_stores, "bootstrap": _memory_bootstrap,
-        "projects": _memory_projects, "sync": _memory_sync, "supervise": _memory_supervise,
+        "projects": _memory_projects, "sync": _memory_sync, "supervise": _memory_supervise, "freshness": _memory_freshness,
         "sources": _memory_sources, "agents": _memory_agents,
         "save": _memory_save, "reflect": _memory_reflect,
         "claude-hook": _memory_claude_hook, "claude-capture": _memory_claude_capture,
