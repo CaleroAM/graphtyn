@@ -245,3 +245,28 @@ def test_sync_memory_workspace_imports_named_openclaw_project_turn(tmp_path, mon
     assert len(source_ids) == 3
     assert set(source_ids) == {"u1", "a1", "a2"}
     assert project_session_count == 1
+
+
+def test_automated_openclaw_turns_never_select_a_project(tmp_path):
+    vendor = tmp_path / "study-notes"
+    vendor.mkdir()
+    _registrations(tmp_path, {"id": "hw", "name": "study-notes", "path": str(vendor), "space_type": "project"})
+    targets = registered_project_targets(home=tmp_path)
+    cron = {"provider": "openclaw", "agent_id": "openclaw/writer", "external_session_id": "cron-1",
+            "task": "Cron: radar", "workspace": "/home/node/.openclaw/workspace/writer", "messages": [
+                {"role": "user", "content": "[cron:d777 writer-radar-hackathons] Busca competencias "
+                 "(ej. Hackathon de redes, Imagine Cup).", "metadata": {"source_message_id": "c1"}},
+                {"role": "assistant", "content": "Radar: Hackathon de redes abre en enero.",
+                 "metadata": {"source_message_id": "c2"}}]}
+    chat = {"provider": "openclaw", "agent_id": "openclaw/writer", "external_session_id": "chat-1",
+            "task": "Charla", "workspace": "/home/node/.openclaw/workspace/writer", "messages": [
+                {"role": "user", "content": "¿Recuerdas qué hablamos con agy sobre study-notes?",
+                 "metadata": {"source_message_id": "u1"}},
+                {"role": "assistant", "content": "Sí: el registro quedó cerrado.", "metadata": {"source_message_id": "a1"}},
+                {"role": "user", "content": "[OpenClaw cron wake]", "metadata": {"source_message_id": "w1"}},
+                {"role": "assistant", "content": "Palabra del día: Data Catalog.", "metadata": {"source_message_id": "a2"}}]}
+
+    routed = route_openclaw_sessions([cron, chat], targets=targets)
+
+    assert [segment["source_external_session_id"] for segment in routed["segments"]] == ["chat-1"]
+    assert [m["metadata"]["source_message_id"] for m in routed["segments"][0]["messages"]] == ["u1", "a1"]
