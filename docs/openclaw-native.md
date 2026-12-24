@@ -203,9 +203,10 @@ Para usar MCP, `connect` conserva una entrada Graphtyn válida que ya exista en
 escribe la entrada MCP, haciendo una copia
 `openclaw.json.graphtyn-backup-<timestamp>` antes. El token no se imprime. La
 entrada limita el catálogo del agente a `memory_project_context`,
-`memory_message_window` y `memory_status`: consulta contexto compartido, amplía
-una referencia concreta y comprueba el estado, pero no modifica memoria ni
-administra el servicio. Si no hay URL/token, fuentes y watcher pueden quedar
+`memory_project_note`, `memory_message_window` y `memory_status`: consulta
+contexto compartido, deja una nota firmada en un proyecto, amplía una referencia
+concreta y comprueba el estado, pero no modifica ni borra la memoria existente
+ni administra el servicio. Si no hay URL/token, fuentes y watcher pueden quedar
 configurados, pero `connect` informa que la consulta MCP sigue pendiente y
 devuelve estado incompleto.
 
@@ -303,6 +304,12 @@ momento de cada consulta, así que un proyecto registrado después queda disponi
 nuevo. Un token emitido antes con una lista fija la conserva; vuelve a ejecutar el comando para pasarlo al
 modo nuevo (reutiliza los mismos tokens). Si un agente pide un proyecto que no existe,
 `memory_project_context` responde con `available_projects`, los proyectos que ese token puede leer.
+
+`memory_project_note` deja en un proyecto registrado una decisión, entrega, resultado o corrección
+firmada con el agente del token, para que los agentes que trabajan en esa carpeta la encuentren junto
+con el resto de su historia. Solo agrega: no edita ni borra memoria. Un token sin agente necesita rol
+`writer`. Tras actualizar Graphtyn, vuelve a ejecutar `graphtyn harness openclaw tokens` para que el
+catálogo de cada agente la incluya.
 
 Para endurecer el aislamiento remoto, define credenciales MCP distintas por agente con el campo `agent_id` y limita `projects` al cerebro privado y, cuando aplique, al almacén familiar. `GRAPHTYN_OPENCLAW_REQUIRE_AGENT_TOKEN=1` exige credencial ligada al agente para las herramientas de memoria por agente. Un token administrador compartido no es aislamiento de autorización.
 

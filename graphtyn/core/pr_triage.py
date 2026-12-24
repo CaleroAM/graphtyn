@@ -138,3 +138,81 @@ def render_markdown(result: dict[str, Any]) -> str:
     lines += ["", "## Orden de merge sugerido", *[f"{index}. `{branch}`" for index, branch in enumerate(result["merge_order"], 1)],
               "", f"_{result['note']}_"]
     return "\n".join(lines) + "\n"
+
+
+BRANCH_TRIAGE_TOOL = {
+    "name": "graph_branch_triage",
+    "description": (
+        "Antes de fusionar, o de repartir trabajo en paralelo, compara ramas abiertas frente a la base: "
+        "conflictos de texto simulados sin tocar el árbol, símbolos que ambas editan, una rama que cambia "
+        "lo que otra usa, y el orden de fusión sugerido. Sin branches usa las ramas locales con commits "
+        "que la base no tiene, abiertas en un worktree o con actividad en los últimos 21 días."),
+    "inputSchema": {"type": "object", "properties": {
+        "base": {"type": "string", "description": "Rama base; por defecto main o la rama principal del remoto"},
+        "branches": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
+        "path": {"type": "string", "description": "Ruta del proyecto; si se omite usa el workspace del MCP"},
+    }},
+}
+
+
+def default_base(root: Path) -> str:
+    """The remote's main branch when known, else ``main`` or ``master``."""
+    remote = _git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").stdout.strip()
+    if remote:
+        return remote.split("/", 1)[-1]
+    for name in ("main", "master"):
+        if _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}").returncode == 0:
+            return name
+    return "main"
+
+
+def active_branches(root: Path, base: str, limit: int = 12, days: int = 21) -> list[str]:
+    """Open work: branches ahead of the base, checked out in a worktree or with a commit in ``days``.
+
+    Old branches that were never merged would otherwise fill the review with pairs nobody works on.
+    """
+    import time
+
+    worktrees = {line.split("refs/heads/", 1)[1] for line in _git(root, "worktree", "list", "--porcelain").stdout.splitlines()
+                 if line.startswith("branch refs/heads/")}
+    listed = _git(root, "for-each-ref", "--sort=-committerdate",
+                  "--format=%(committerdate:unix) %(refname:short)", "refs/heads")
+    cutoff, found = time.time() - days * 86400, []
+    for line in listed.stdout.splitlines():
+        stamp, _, branch = line.partition(" ")
+        if branch == base or not (branch in worktrees or (stamp.isdigit() and int(stamp) >= cutoff)):
+            continue
+        ahead = _git(root, "rev-list", "--count", f"{base}..{branch}").stdout.strip()
+        if ahead.isdigit() and int(ahead) > 0:
+            found.append(branch)
+        if len(found) >= limit:
+            break
+    return found
+
+
+def compact(result: dict[str, Any], max_symbols: int = 8) -> dict[str, Any]:
+    """The triage without per-symbol detail, for agents: names, counts and the risky pairs."""
+    branches = []
+    for item in result["branches"]:
+        if "error" in item:
+            branches.append(item)
+            continue
+        names = [value["name"] for value in item["symbols"].values()]
+        branches.append({"branch": item["branch"], "file_count": len(item["files"]), "files": item["files"][:20],
+                         "symbols": names[:max_symbols], "symbol_count": len(names),
+                         "callers_exposed": sum(len(callers) for callers in item["consumers"].values())})
+    risky = [pair for pair in result["pairs"] if pair["risk"] != "none"]
+    return {**result, "branches": branches, "pairs": risky,
+            "independent_pairs": len(result["pairs"]) - len(risky)}
+
+
+def branch_triage_tool(root: Path, graph: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    """Run ``graph_branch_triage`` for an MCP request."""
+    root = Path(root).resolve()
+    base = str(args.get("base") or "").strip() or default_base(root)
+    branches = [str(item) for item in (args.get("branches") or []) if str(item).strip()][:12]
+    branches = branches or active_branches(root, base)
+    if not branches:
+        return {"base": base, "branches": [], "pairs": [], "merge_order": [],
+                "note": f"No hay ramas recientes ni en worktrees con commits que {base} no tenga."}
+    return compact(triage(root, graph, base, branches))

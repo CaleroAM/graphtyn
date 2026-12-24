@@ -1060,6 +1060,12 @@ def run_mcp_server(workspace: Path, tool_profile: str = "full", *, preload_index
                 )
                 _tag_graph_result(result, graph_workspace)
                 return _mcp_text(req_id, result)
+            elif name == "graph_branch_triage":
+                from .core.pr_triage import branch_triage_tool
+                graph_workspace = _graph_workspace(workspace, args)
+                result = branch_triage_tool(graph_workspace, get_workspace_graph(graph_workspace, parser), args)
+                _tag_graph_result(result, graph_workspace)
+                return _mcp_text(req_id, result)
             elif name == "graph_analyze_change":
                 graph_workspace = _graph_workspace(workspace, args)
                 graph = get_workspace_graph(graph_workspace, parser)

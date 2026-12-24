@@ -2749,7 +2749,9 @@ _HTTP_MCP_TOOLS = [
 _HTTP_MCP_TOOLS.extend(TOPIC_TOOLS)
 
 def _http_mcp_tools() -> list[dict]:
-    tools = list(_HTTP_MCP_TOOLS)
+    from .project_tools import PROJECT_NOTE_TOOL
+    from ..core.pr_triage import BRANCH_TRIAGE_TOOL
+    tools = [*_HTTP_MCP_TOOLS, PROJECT_NOTE_TOOL, BRANCH_TRIAGE_TOOL]
     tools.append({"name": "memory_operation_status",
                   "description": "Consulta una operación que pudo continuar tras un timeout.",
                   "inputSchema": {"type": "object", "properties": {
@@ -2761,7 +2763,7 @@ def _http_mcp_tools() -> list[dict]:
                                  "description": "Clave idempotente para reintentos"})
     profile = os.environ.get("GRAPHTYN_HTTP_TOOL_PROFILE", "full").lower()
     if profile == "intent":
-        return [tool for tool in tools if tool["name"] in {"graph_query_intent", "graph_validate_answer", "project_doctor", "memory_context", "memory_project_context", "memory_agent_context", "memory_agent_status", "memory_agent_publish", "memory_agent_revoke", "memory_agent_update", "memory_status", "memory_evidence_status", "memory_operation_status", "memory_entities", "memory_entity", "memory_topics", "memory_topic", "memory_message_window", "memory_topic_update", "memory_node", "memory_relation_candidates", "memory_relation_review", "memory_topics_enrich"}]
+        return [tool for tool in tools if tool["name"] in {"graph_query_intent", "graph_validate_answer", "graph_branch_triage", "project_doctor", "memory_context", "memory_project_context", "memory_project_note", "memory_agent_context", "memory_agent_status", "memory_agent_publish", "memory_agent_revoke", "memory_agent_update", "memory_status", "memory_evidence_status", "memory_operation_status", "memory_entities", "memory_entity", "memory_topics", "memory_topic", "memory_message_window", "memory_topic_update", "memory_node", "memory_relation_candidates", "memory_relation_review", "memory_topics_enrich"}]
     if profile == "memory":
         return [tool for tool in tools if tool["name"] in {"graph_query_intent", "project_doctor"} or tool["name"].startswith("memory_")]
     return tools
@@ -2808,64 +2810,6 @@ def _authorize_http_mcp(authorization: str | None) -> tuple[dict | None, JSONRes
             headers={"WWW-Authenticate": "Bearer"},
         )
     return principal, None
-
-
-def _http_project_context_tool(req_id, args: dict, authorization: str | None) -> JSONResponse:
-    from ..core.openclaw_project_routing import resolve_registered_project
-
-    is_error = False
-    try:
-        resolution = resolve_registered_project(str(args.get("project") or ""), home=_index_store())
-        if resolution["status"] != "matched":
-            from ..core.openclaw_project_routing import readable_projects
-            data = {
-                "ok": False,
-                "status": resolution["status"],
-                "candidates": resolution.get("candidates", []),
-                "available_projects": readable_projects(
-                    (_memory_principal(authorization) or {}).get("projects"), home=_index_store()),
-                "error": ("El proyecto no está registrado o el nombre no coincide exactamente"
-                          if resolution["status"] == "unresolved" else
-                          "Hay varios proyectos con ese nombre; especifica su ID o ruta"),
-            }
-            is_error = True
-        else:
-            target = resolution["project"]
-            principal = _memory_principal(authorization) or {}
-            requester = str(args.get("requester_agent") or principal.get("agent_id") or "").strip().casefold()
-            if not requester:
-                raise ValueError("requester_agent es obligatorio para atribuir la consulta")
-            denied = _agent_scope_denial(authorization, requester)
-            if not denied:
-                _, denied = _require_role(authorization, "reader", target["path"])
-            if denied:
-                data = {"ok": False, "error": denied.body.decode("utf-8", "replace")}
-                is_error = True
-            else:
-                ok, context = _bounded_memory_call(
-                    lambda: SharedMemoryStore(target["path"]).context(
-                        str(args.get("query") or ""), requester_agent=requester,
-                        token_budget=max(300, min(3000, int(args.get("token_budget") or 1800))),
-                        limit=max(1, min(50, int(args.get("limit") or 8))),
-                        mode=str(args.get("mode") or "continuity"),
-                        activity_limit=max(0, min(10, int(
-                            args.get("activity_limit") if args.get("activity_limit") is not None else 3
-                        ))),
-                        agent_ids=_memory_space_agent_ids(target["path"]),
-                    ),
-                    operation_id=args.get("operation_id"),
-                )
-                is_error = not ok
-                data = context if not ok else {
-                    "ok": True,
-                    "project": {"id": target["id"], "name": target["name"]},
-                    "requester_agent": requester,
-                    "context": context,
-                }
-    except (KeyError, ValueError, PermissionError, TypeError) as exc:
-        data = {"ok": False, "error": str(exc), "tool": "memory_project_context"}
-        is_error = True
-    return _mcp_tool_response(req_id, data, is_error=is_error)
 
 
 def _http_agent_tool(req_id, name: str, args: dict, authorization: str | None) -> JSONResponse:
@@ -3122,6 +3066,9 @@ def _execute_http_graph_tool(name: str, args: dict, root: Path) -> dict | JSONRe
             apply_decisions(graph, root), str(args.get("answer") or ""),
             args.get("claims"), project_root=root,
         )
+    if name == "graph_branch_triage":
+        from ..core.pr_triage import branch_triage_tool
+        return branch_triage_tool(root, graph, args)
     if name == "graph_analyze_change":
         return analyze_change(graph, str(args.get("request") or ""),
                               max(6, min(40, int(args.get("limit") or 18))))
@@ -3161,8 +3108,9 @@ def _dispatch_http_mcp_tool(
     if name == "memory_operation_status":
         data = _memory_operation_status(str(args.get("operation_id") or ""))
         return _mcp_tool_response(req_id, data, is_error=not data.get("ok"))
-    if name == "memory_project_context":
-        return _http_project_context_tool(req_id, args, authorization)
+    if name in {"memory_project_context", "memory_project_note"}:
+        from .project_tools import project_tool
+        return project_tool(req_id, name, args, authorization)
     if name in _HTTP_AGENT_TOOLS:
         return _http_agent_tool(req_id, name, args, authorization)
     if name in {"memory_status", "memory_evidence_status", "project_doctor"} and not str(
