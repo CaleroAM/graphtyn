@@ -7,6 +7,12 @@ compatibles con PEP 440.
 
 ### Añadido
 
+- Los mensajes históricos que devuelve `memory_context` traen `evidence_check` cuando citan archivos,
+  `archivo:línea` o commits: qué archivos cambiaron después del mensaje (con el último commit), cuáles
+  se borraron, qué líneas quedaron fuera del archivo y qué commits no están en el repositorio. Solo
+  anota; no oculta ni modifica mensajes. Sin git compara la fecha de modificación de los archivos.
+- `graphtyn memory freshness --path .` revisa, sin modificar nada, todo el almacén del proyecto, sus
+  memorias y los `archivo:línea` citados en `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` y `MEMORY.md`.
 - `memory supervise --register-under CARPETA` activa la memoria de un proyecto nuevo dentro de esa
   carpeta la primera vez que un agente trabaja en él, e importa las conversaciones anteriores hechas
   ahí. Ya no hace falta pedir que se active la memoria en cada proyecto.
