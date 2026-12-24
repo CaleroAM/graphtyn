@@ -7,6 +7,14 @@ compatibles con PEP 440.
 
 ### Añadido
 
+- `memory_project_note` (servidor HTTP, para agentes de OpenClaw): un agente guarda en la memoria
+  compartida de un proyecto registrado una decisión, entrega, resultado o corrección, firmada con el
+  agente al que pertenece su token. Pasa por el filtro de secretos y queda como `proposed` (plan o
+  propuesta) u `observed` (algo que ocurrió). Un token sin agente necesita rol `writer`.
+- `graph_branch_triage` (MCP local y HTTP, perfil `intent`): compara ramas abiertas frente a la base
+  con la misma revisión que `graphtyn prs` (conflictos simulados, símbolos que ambas editan, una rama
+  que cambia lo que otra usa y orden de fusión). Sin ramas indicadas usa las ramas locales con
+  commits que la base no tiene, abiertas en un worktree o con actividad en los últimos 21 días.
 - Los mensajes históricos que devuelve `memory_context` traen `evidence_check` cuando citan archivos,
   `archivo:línea` o commits: qué archivos cambiaron después del mensaje (con el último commit), cuáles
   se borraron, qué líneas quedaron fuera del archivo y qué commits no están en el repositorio. Solo

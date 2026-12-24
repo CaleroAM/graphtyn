@@ -145,6 +145,13 @@ the caller's canonical identity such as `openclaw/nexus`; never substitute
 family memories. For tasks spanning projects, query each named project
 separately and preserve the attribution returned by Graphtyn.
 
+To leave something the project must remember (a decision, a handoff, an
+outcome or a correction), call `memory_project_note` with the exact project,
+a one-line title, the note with its source, and your canonical identity. Use
+`status="proposed"` for plans and `observed` for what already happened. Do not
+copy whole conversations or include secrets; the note is signed by your token's
+agent and other agents read it as that agent's report, not as verified fact.
+
 Inspect `memories`, `topics`, `recent_activity`, `source_messages`, and the
 `coverage` object instead of treating the latest activity as the whole history.
 Continuity mode can return older query-matching user/assistant messages from any

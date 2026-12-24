@@ -1083,3 +1083,69 @@ def test_serve_can_start_without_restoring_saved_memory_watchers(monkeypatch):
     monkeypatch.delenv("GRAPHTYN_RESTORE_MEMORY_WATCHERS")
     asyncio.run(run_lifespan())
     assert restored == [True]
+
+
+def _note_projects(tmp_path, monkeypatch, tokens):
+    _client(tmp_path, monkeypatch)
+    monkeypatch.delenv("GRAPHTYN_MCP_TOKEN", raising=False)
+    monkeypatch.setenv("GRAPHTYN_MEMORY_TOKENS", json.dumps(tokens))
+    project, other = tmp_path / "huaweiICT", tmp_path / "otro"
+    project.mkdir(); other.mkdir()
+    api_main.INDEX_STORE.mkdir(parents=True, exist_ok=True)
+    (api_main.INDEX_STORE / "registered_projects.json").write_text(json.dumps([
+        {"id": "hw", "name": "huaweiICT", "path": str(project), "space_type": "project"},
+        {"id": "otro", "name": "otro", "path": str(other), "space_type": "project"},
+    ]), encoding="utf-8")
+    return project, other
+
+
+def _tool(name, arguments, token):
+    response = api_main.mcp_http({"jsonrpc": "2.0", "id": 21, "method": "tools/call",
+                                  "params": {"name": name, "arguments": arguments}},
+                                 authorization=f"Bearer {token}")
+    result = json.loads(response.body)["result"]
+    return result, json.loads(result["content"][0]["text"])
+
+
+def test_an_agent_signs_a_project_note_that_other_agents_then_read(tmp_path, monkeypatch):
+    project, _ = _note_projects(tmp_path, monkeypatch, {
+        "eve": {"role": "reader", "agent_id": "openclaw/career", "projects": [str(tmp_path / "huaweiICT")]},
+        "evi": {"role": "reader", "agent_id": "openclaw/nexus", "projects": [str(tmp_path / "huaweiICT")]}})
+
+    result, written = _tool("memory_project_note", {
+        "project": "huaweiICT", "kind": "decision", "status": "observed",
+        "title": "Registro del equipo cerrado",
+        "content": "Calero confirmó el 22 dic que el registro quedó cerrado. Token de prueba ghp_abcdefghijklmnop1234.",
+        "requester_agent": "openclaw/career"}, "eve")
+    _, context = _tool("memory_project_context", {
+        "project": "huaweiICT", "query": "registro del equipo cerrado", "requester_agent": "openclaw/nexus"}, "evi")
+    names = {tool["name"] for tool in json.loads(api_main.mcp_http(
+        {"jsonrpc": "2.0", "id": 22, "method": "tools/list"}, authorization="Bearer eve").body)["result"]["tools"]}
+
+    assert result.get("isError") is not True and written["ok"] is True
+    assert written["agent_id"] == "openclaw/career" and written["redacted"] is True
+    memory = next(item for item in context["context"]["memories"] if item["title"] == "Registro del equipo cerrado")
+    assert memory["agent_id"] == "openclaw/career" and memory["kind"] == "decision"
+    assert "ghp_abcdefghijklmnop1234" not in json.dumps(context)
+    assert "memory_project_note" in names
+    stored = SharedMemoryStore(project).search_messages("registro cerrado", limit=3)["messages"]
+    assert stored and stored[0]["agent_id"] == "openclaw/career"
+
+
+def test_project_notes_reject_other_agents_other_projects_and_unbound_readers(tmp_path, monkeypatch):
+    _note_projects(tmp_path, monkeypatch, {
+        "eve": {"role": "reader", "agent_id": "openclaw/career", "projects": [str(tmp_path / "huaweiICT")]},
+        "shared": {"role": "reader", "projects": []}})
+    note = {"project": "huaweiICT", "kind": "decision", "title": "x", "content": "y",
+            "requester_agent": "openclaw/career"}
+
+    impersonation = _tool("memory_project_note", {**note, "requester_agent": "openclaw/nexus"}, "eve")
+    outside = _tool("memory_project_note", {**note, "project": "otro"}, "eve")
+    unbound = _tool("memory_project_note", note, "shared")
+    bad_kind = _tool("memory_project_note", {**note, "kind": "episodic"}, "eve")
+
+    assert all(result["isError"] is True for result, _ in (impersonation, outside, unbound, bad_kind))
+    assert "otro agente" in impersonation[1]["error"]
+    assert "no permite este proyecto" in outside[1]["error"]
+    assert "writer" in unbound[1]["error"]
+    assert "kind" in bad_kind[1]["error"]

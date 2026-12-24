@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import Any
 
 from . import __version__
+from .core.pr_triage import BRANCH_TRIAGE_TOOL
 from .core.topic_contracts import TOPIC_TOOLS
 
 
@@ -286,7 +287,7 @@ _BASE_TOOLS: list[dict[str, Any]] = [
 ]
 
 _INTENT_TOOLS = {
-    "graph_query_intent", "graph_validate_answer", "project_doctor",
+    "graph_query_intent", "graph_validate_answer", "graph_branch_triage", "project_doctor",
     "memory_context", "memory_project_context", "memory_status",
     "memory_evidence_status", "memory_entities", "memory_entity",
     "memory_topics", "memory_topic", "memory_message_window",
@@ -308,7 +309,7 @@ def _with_operation_id(tool: dict[str, Any]) -> dict[str, Any]:
 
 def mcp_tools(tool_profile: str = "full") -> list[dict[str, Any]]:
     """Return a fresh tool catalogue filtered for the requested profile."""
-    tools = [_with_operation_id(tool) for tool in [*_BASE_TOOLS, *TOPIC_TOOLS, {
+    tools = [_with_operation_id(tool) for tool in [*_BASE_TOOLS, BRANCH_TRIAGE_TOOL, *TOPIC_TOOLS, {
         "name": "memory_operation_status",
         "description": "Consulta una operación de memoria que pudo continuar tras un timeout.",
         "inputSchema": {"type": "object", "properties": {
