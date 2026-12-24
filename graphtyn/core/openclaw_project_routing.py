@@ -25,6 +25,11 @@ _PROJECT_CUE = {"proyecto", "proyectos", "project", "projects", "repo", "reposit
                 "repository", "carpeta", "folder", "aplicacion", "application", "codigo",
                 "codebase", "workspace"}
 _OTHER_PROJECT = re.compile(r"\b(?:otro|otra|diferente|distinto|distinta|another|different)\s+(?:proyecto|project)\b")
+# Turns OpenClaw writes in the user's place: scheduled jobs, their wake-ups, background exec
+# completions and gateway notices. They name projects only as examples ("ej. Huawei ICT
+# Competition"), so they never select one, and the work they start belongs to no project
+# the user named.
+_AUTOMATED_TURN = re.compile(r"^\s*\[(?:cron:|OpenClaw\b|System\])", re.IGNORECASE)
 
 
 def _normalize_label(value: str) -> str:
@@ -250,6 +255,36 @@ def _fingerprint(session: dict[str, Any], messages: list[dict[str, Any]], projec
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
+def _assign_turns(messages: list[dict[str, Any]], targets: list[dict[str, Any]],
+                  workspace_target: dict[str, Any] | None):
+    """Group one session's messages by the project the user last named."""
+    active = workspace_target
+    reasons: dict[str, str] = {active["path"]: "registered_workspace"} if active else {}
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    ambiguous_turns = unnamed_switches = unassigned_messages = 0
+    for message in messages:
+        role = str(message.get("role") or "").casefold()
+        content = str(message.get("content") or "")
+        if role == "user" and _AUTOMATED_TURN.match(content):
+            active = workspace_target
+        elif role == "user":
+            matches = _mentioned_targets(content, targets)
+            if len(matches) == 1:
+                active = matches[0]
+                reasons.setdefault(active["path"], "explicit_project_name")
+            elif len(matches) > 1:
+                active = None
+                ambiguous_turns += 1
+            elif _OTHER_PROJECT.search(_normalize_label(content)):
+                active = None
+                unnamed_switches += 1
+        if active:
+            grouped[active["path"]].append(message)
+        else:
+            unassigned_messages += 1
+    return grouped, reasons, ambiguous_turns, unnamed_switches, unassigned_messages
+
+
 def route_openclaw_sessions(sessions: list[dict[str, Any]], *, targets: list[dict[str, Any]] | None = None
                             ) -> dict[str, Any]:
     """Split captured sessions by explicit project turns without guessing.
@@ -259,7 +294,9 @@ def route_openclaw_sessions(sessions: list[dict[str, Any]], *, targets: list[dic
     nearby project cue takes priority over incidental mentions of other target
     names. The active project is carried across follow-up turns and changes
     when a new project is explicitly named. A message naming several projects
-    explicitly suspends routing until the user identifies one.
+    explicitly suspends routing until the user identifies one. A turn OpenClaw
+    writes itself (a scheduled job, a wake-up, a gateway notice) names no project
+    and ends the active one.
     """
     targets = targets if targets is not None else registered_project_targets()
     by_path = {item["path"]: item for item in targets}
@@ -271,30 +308,8 @@ def route_openclaw_sessions(sessions: list[dict[str, Any]], *, targets: list[dic
         agent_id = str(session.get("agent_id") or "").casefold()
         provider = str(session.get("provider") or "openclaw").casefold()
         source_fingerprint = str(session.get("fingerprint") or _fingerprint(session, messages))
-        active = _workspace_target(session.get("workspace"), targets)
-        reasons: dict[str, str] = {active["path"]: "registered_workspace"} if active else {}
-        grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        ambiguous_turns = 0
-        unnamed_switches = 0
-        unassigned_messages = 0
-        for message in messages:
-            role = str(message.get("role") or "").casefold()
-            content = str(message.get("content") or "")
-            if role == "user":
-                matches = _mentioned_targets(content, targets)
-                if len(matches) == 1:
-                    active = matches[0]
-                    reasons.setdefault(active["path"], "explicit_project_name")
-                elif len(matches) > 1:
-                    active = None
-                    ambiguous_turns += 1
-                elif _OTHER_PROJECT.search(_normalize_label(content)):
-                    active = None
-                    unnamed_switches += 1
-            if active:
-                grouped[active["path"]].append(message)
-            else:
-                unassigned_messages += 1
+        grouped, reasons, ambiguous_turns, unnamed_switches, unassigned_messages = _assign_turns(
+            messages, targets, _workspace_target(session.get("workspace"), targets))
 
         routed_projects = []
         for path, routed_messages in grouped.items():

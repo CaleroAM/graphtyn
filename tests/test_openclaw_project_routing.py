@@ -245,3 +245,28 @@ def test_sync_memory_workspace_imports_named_openclaw_project_turn(tmp_path, mon
     assert len(source_ids) == 3
     assert set(source_ids) == {"u1", "a1", "a2"}
     assert project_session_count == 1
+
+
+def test_automated_openclaw_turns_never_select_a_project(tmp_path):
+    huawei = tmp_path / "huaweiICT"
+    huawei.mkdir()
+    _registrations(tmp_path, {"id": "hw", "name": "huaweiICT", "path": str(huawei), "space_type": "project"})
+    targets = registered_project_targets(home=tmp_path)
+    cron = {"provider": "openclaw", "agent_id": "openclaw/career", "external_session_id": "cron-1",
+            "task": "Cron: radar", "workspace": "/home/node/.openclaw/workspace/career", "messages": [
+                {"role": "user", "content": "[cron:d777 career-radar-hackathons] Busca competencias "
+                 "(ej. Huawei ICT Competition, Imagine Cup).", "metadata": {"source_message_id": "c1"}},
+                {"role": "assistant", "content": "Radar: Huawei ICT Competition abre en enero.",
+                 "metadata": {"source_message_id": "c2"}}]}
+    chat = {"provider": "openclaw", "agent_id": "openclaw/career", "external_session_id": "chat-1",
+            "task": "Charla", "workspace": "/home/node/.openclaw/workspace/career", "messages": [
+                {"role": "user", "content": "¿Recuerdas qué hablamos con agy sobre Huawei ICT?",
+                 "metadata": {"source_message_id": "u1"}},
+                {"role": "assistant", "content": "Sí: el registro quedó cerrado.", "metadata": {"source_message_id": "a1"}},
+                {"role": "user", "content": "[OpenClaw cron wake]", "metadata": {"source_message_id": "w1"}},
+                {"role": "assistant", "content": "Palabra del día: Data Catalog.", "metadata": {"source_message_id": "a2"}}]}
+
+    routed = route_openclaw_sessions([cron, chat], targets=targets)
+
+    assert [segment["source_external_session_id"] for segment in routed["segments"]] == ["chat-1"]
+    assert [m["metadata"]["source_message_id"] for m in routed["segments"][0]["messages"]] == ["u1", "a1"]
