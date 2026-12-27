@@ -127,3 +127,40 @@ def project_tool(req_id: Any, name: str, args: dict, authorization: str | None):
         return api._mcp_tool_response(req_id, data, is_error=not ok)
     except (KeyError, ValueError, PermissionError, TypeError) as exc:
         return api._mcp_tool_response(req_id, {"ok": False, "error": str(exc), "tool": name}, is_error=True)
+
+
+PROJECT_ARGUMENT = {"type": "string", "description": "Nombre, ID o alias exacto de un proyecto registrado; alternativa a path."}
+
+
+def graph_root(args: dict, authorization: str | None, scoped: bool, default: str):
+    """The project a graph tool runs on, or the JSON-RPC error to return instead.
+
+    ``project`` names a registered project; otherwise ``path`` or the server's workspace is used.
+    A per-agent or scoped token only reaches the projects it may read: graph tools are read-only,
+    but without this check a token could index and read any folder on the host.
+    """
+    from pathlib import Path
+
+    from . import main as api
+    from ..core.openclaw_project_routing import readable_projects, resolve_registered_project
+
+    req_id = args.get("_request_id")
+    if str(args.get("project") or "").strip():
+        resolution = resolve_registered_project(str(args["project"]), home=api._index_store())
+        if resolution["status"] != "matched":
+            data = {"ok": False, "status": resolution["status"], "candidates": resolution.get("candidates", []),
+                    "available_projects": readable_projects(
+                        (api._memory_principal(authorization) or {}).get("projects"), home=api._index_store()),
+                    "error": "El proyecto no está registrado o el nombre no es único"}
+            return None, api._mcp_tool_response(req_id, data, is_error=True)
+        root = Path(resolution["project"]["path"]).resolve()
+    else:
+        root = Path(args.get("path") or default).resolve()
+    if not root.is_dir():
+        return None, api._mcp_protocol_error(req_id, -32602, "Ruta de proyecto inválida")
+    if scoped:
+        _, denied = api._require_role(authorization, "reader", str(root))
+        if denied:
+            body = denied.body.decode("utf-8", "replace")
+            return None, api._mcp_tool_response(req_id, {"ok": False, "error": body}, is_error=True)
+    return root, None

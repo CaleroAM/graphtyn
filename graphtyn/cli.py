@@ -279,8 +279,10 @@ def _command_harness(args, root: Path, parser) -> None:
         result = set_agent_memory_enabled(args.installation, args.agent,
             args.state == "enabled", reason=args.reason)
     elif args.openclaw_action == "tokens":
+        graph = None if args.graph_tools is None else {
+            item.strip() for item in args.graph_tools.split(",") if item.strip() and item.strip() != "none"}
         result = configure_per_agent_mcp(args.installation, Path(args.tokens_file), mcp_url=args.mcp_url,
-                                         keep_shared_token=args.keep_shared_token)
+                                         keep_shared_token=args.keep_shared_token, graph_agents=graph)
     elif args.openclaw_action == "connect":
         detected = discover_openclaw(args.config, ssh_target=args.ssh_target,
                                      data_root=args.data_root)

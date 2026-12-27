@@ -25,6 +25,9 @@ SERVER_PREFIX = "graphtyn-"
 SHARED_SERVER = "graphtyn"
 TOOL_FILTER = {"include": ["memory_project_context", "memory_project_note", "memory_message_window",
                            "memory_status"]}
+# Read-only code-graph tools, given only to the agents chosen with --graph-tools (they plan or
+# integrate code); each call is limited to the projects the agent's token may read.
+GRAPH_TOOLS = ["graph_query_intent", "graph_work_in_progress", "graph_branch_triage"]
 _COPIED_KEYS = ("transport", "supportsParallelToolCalls", "connectionTimeoutMs", "requestTimeoutMs", "sslVerify")
 
 
@@ -135,8 +138,25 @@ def shared_token(config: dict[str, Any]) -> str:
     return authorization[7:] if authorization.casefold().startswith("bearer ") else ""
 
 
-def per_agent_config(config: dict[str, Any], url: str, tokens: dict[str, str]) -> dict[str, Any]:
-    """`config` with one server per agent, no shared server, and each agent denied the others."""
+def graph_agents_now(config: dict[str, Any]) -> set[str]:
+    """Agents whose Graphtyn server already lists the graph tools."""
+    servers = ((config.get("mcp") or {}).get("servers") or {})
+    return {name[len(SERVER_PREFIX):] for name, server in servers.items() if name.startswith(SERVER_PREFIX)
+            and set(GRAPH_TOOLS) & set(((server or {}).get("toolFilter") or {}).get("include") or [])}
+
+
+def tool_filter(with_graph: bool) -> dict[str, list[str]]:
+    return {"include": [*TOOL_FILTER["include"], *(GRAPH_TOOLS if with_graph else [])]}
+
+
+def per_agent_config(config: dict[str, Any], url: str, tokens: dict[str, str],
+                     graph_agents: set[str] | None = None) -> dict[str, Any]:
+    """`config` with one server per agent, no shared server, and each agent denied the others.
+
+    ``graph_agents`` chooses who gets the graph tools; ``None`` keeps each agent's current choice.
+    """
+    keep = graph_agents_now(config) if graph_agents is None else {
+        server_name(agent)[len(SERVER_PREFIX):] for agent in graph_agents}
     replacement = json.loads(json.dumps(config))
     servers = replacement.setdefault("mcp", {}).setdefault("servers", {})
     names = {agent: server_name(agent) for agent in tokens}
@@ -147,7 +167,8 @@ def per_agent_config(config: dict[str, Any], url: str, tokens: dict[str, str]) -
         del servers[name]  # an agent that no longer exists
     for agent, token in tokens.items():
         servers[names[agent]] = {"url": url, "transport": "streamable-http", **base,
-                                 "headers": {"Authorization": f"Bearer {token}"}, "toolFilter": TOOL_FILTER}
+                                 "headers": {"Authorization": f"Bearer {token}"},
+                                 "toolFilter": tool_filter(names[agent][len(SERVER_PREFIX):] in keep)}
     entries = replacement.setdefault("agents", {}).setdefault("entries", {})
 
     def entry(agent: str) -> dict[str, Any]:

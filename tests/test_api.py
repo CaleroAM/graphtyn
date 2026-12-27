@@ -1149,3 +1149,39 @@ def test_project_notes_reject_other_agents_other_projects_and_unbound_readers(tm
     assert "no permite este proyecto" in outside[1]["error"]
     assert "writer" in unbound[1]["error"]
     assert "kind" in bad_kind[1]["error"]
+
+
+def test_graph_tools_with_an_agent_token_reach_only_its_projects(tmp_path, monkeypatch):
+    _client(tmp_path, monkeypatch)
+    monkeypatch.delenv("GRAPHTYN_MCP_TOKEN", raising=False)
+    project, outside = tmp_path / "tour", tmp_path / "ajeno"
+    for root in (project, outside):
+        root.mkdir()
+        (root / "app.py").write_text("def handler():\n    return 1\n", encoding="utf-8")
+    monkeypatch.setenv("GRAPHTYN_MEMORY_TOKENS", json.dumps({
+        "agent-token": {"role": "reader", "agent_id": "openclaw/coordinator", "projects": [str(project)]}}))
+    api_main.INDEX_STORE.mkdir(parents=True, exist_ok=True)
+    (api_main.INDEX_STORE / "registered_projects.json").write_text(json.dumps([
+        {"id": "tour", "name": "MuseumTours", "path": str(project), "space_type": "project"},
+        {"id": "ajeno", "name": "Ajeno", "path": str(outside), "space_type": "project"}]), encoding="utf-8")
+
+    def call(arguments, name="graph_work_in_progress"):
+        response = api_main.mcp_http({"jsonrpc": "2.0", "id": 31, "method": "tools/call",
+                                      "params": {"name": name, "arguments": arguments}}, authorization="Bearer agent-token")
+        return json.loads(response.body)
+
+    by_name = call({"project": "MuseumTours"})
+    by_path = call({"path": str(project)})
+    denied_name = call({"project": "Ajeno"})
+    denied_path = call({"path": str(outside), "request": "handler"}, "graph_query_intent")
+    unknown = call({"project": "NoExiste"})
+    schema = {tool["name"]: tool for tool in json.loads(api_main.mcp_http(
+        {"jsonrpc": "2.0", "id": 32, "method": "tools/list"}, authorization="Bearer agent-token").body)["result"]["tools"]}
+
+    assert "isError" not in by_name["result"] and json.loads(by_name["result"]["content"][0]["text"])["base"]
+    assert "isError" not in by_path["result"]
+    for refused in (denied_name, denied_path):
+        assert refused["result"]["isError"] is True
+        assert "no permite este proyecto" in json.loads(refused["result"]["content"][0]["text"])["error"]
+    assert [item["name"] for item in json.loads(unknown["result"]["content"][0]["text"])["available_projects"]] == ["MuseumTours"]
+    assert "project" in schema["graph_query_intent"]["inputSchema"]["properties"]
