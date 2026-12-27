@@ -4,6 +4,7 @@ import { buildPulseSim } from './sim.js';
 import { renderKindLegend } from './legend.js';
 import { anonymousName } from './help.js';
 import { apply2DStyle, apply3DStyle, standard2DLinkColor, paintNodePointerArea } from './styles.js';
+import { frameNewGraph, graphSize, stopAutoFraming } from './framing.js';
 
 function endpointId(value) { return value && typeof value === 'object' ? value.id : value; }
 function selectedLink(link) {
@@ -608,6 +609,7 @@ export function focusNode(nodeId) {
       if (!node) return;
 
       if (state.graphInst) {
+        stopAutoFraming();
         if (state.activeDim === '2d') {
           if (Number.isFinite(node.x) && Number.isFinite(node.y)) {
             state.graphInst.centerAt(node.x, node.y, 400);
@@ -786,6 +788,7 @@ export function loadGraph() {
         requestAnimationFrame(() => { updateMemoryLegend(data); updateMemoryFocusBanner(data); });
 
         const container = document.getElementById('graph-container');
+        const [width, height] = graphSize();
 
         const tooltip = n => {
           if (state.anonymous) {
@@ -808,6 +811,7 @@ export function loadGraph() {
         try {
           if (state.activeDim === '2d') {
             state.graphInst = ForceGraph()(container)
+            .width(width).height(height)
             .backgroundColor('#0b0e17')
             .nodeId('id')
             .nodeVal(nodeVal)
@@ -856,6 +860,7 @@ export function loadGraph() {
             if (n.z === undefined) n.z = (Math.random() - 0.5) * 600;
           });
           state.graphInst = ForceGraph3D()(container)
+            .width(width).height(height)
             .backgroundColor('#0b0e17')
             .nodeId('id')
             .nodeVal(nodeVal)
@@ -888,7 +893,7 @@ export function loadGraph() {
           apply3DStyle();
         }
 
-        state.graphInst.width(container.clientWidth);
+        frameNewGraph(state.graphInst);
         applyFilter();
         } catch(err) {
           console.error("Graph render error:", err);

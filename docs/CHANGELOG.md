@@ -56,6 +56,11 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- El grafo del dashboard ya no carga fuera de cuadro: el lienzo nace con el tamaño de su contenedor
+  (antes tomaba el de la ventana y centraba la vista bajo la barra derecha), se encuadra solo
+  mientras la simulación se asienta y vuelve a encuadrarse al cambiar la ventana, plegar una barra o
+  abrir Actividad, hasta que la persona mueve o acerca la vista. **Encuadrar** y la tecla `F`
+  muestran todo el grafo cuando se quiera.
 - Un almacén ya no cambia de proveedor de embeddings porque un proceso con otro modelo configurado
   (por ejemplo, el dashboard con `GRAPHTYN_EMBED_MODEL`) escriba un recuerdo. Antes, la búsqueda
   tomaba el proveedor del vector más reciente, así que un solo recuerdo con Ollama dejaba sin parte

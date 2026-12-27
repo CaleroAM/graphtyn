@@ -1,5 +1,6 @@
 // Ayuda con atajos, modo anónimo para compartir pantalla y proyecto de ejemplo.
 import { state, authHeaders } from './state.js';
+import { fitGraph } from './framing.js';
 import { VIEW_HINTS } from './legend.js';
 import { loadProjects, selectProject } from './ui.js';
 
@@ -64,5 +65,6 @@ export function handleShortcut(event) {
   if (event.key === '?') { openHelp(); return true; }
   if (event.key === '/') { document.getElementById('search-box')?.focus(); return true; }
   if (event.key === 'a' || event.key === 'A') { toggleAnonymous(); return true; }
+  if (event.key === 'f' || event.key === 'F') { fitGraph(); return true; }
   return false;
 }
