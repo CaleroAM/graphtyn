@@ -7,6 +7,12 @@ compatibles con PEP 440.
 
 ### Añadido
 
+- `graphtyn wip`, la herramienta MCP `graph_work_in_progress` (local y HTTP, perfil `intent`) y la
+  sección **Trabajo en curso** del panel Actividad del dashboard muestran quién está tocando qué:
+  cada worktree con su rama, lo que confirmó frente a la base y lo que aún no, los símbolos que toca,
+  las ramas recientes sin worktree, los pares que cambian los mismos archivos o símbolos y los
+  agentes con actividad reciente en la memoria del proyecto. Sale de git; las sesiones solo dicen
+  quién estuvo activo, porque registran dónde empezaron y no qué worktree editan. No bloquea nada.
 - `memory_project_note` (servidor HTTP, para agentes de OpenClaw): un agente guarda en la memoria
   compartida de un proyecto registrado una decisión, entrega, resultado o corrección, firmada con el
   agente al que pertenece su token. Pasa por el filtro de secretos y queda como `proposed` (plan o

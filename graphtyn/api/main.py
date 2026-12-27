@@ -477,7 +477,8 @@ async def require_remote_memory_auth(request, call_next):
     protected = (path.startswith("/api/memory") or path.startswith("/api/v1/")
                  or path.startswith("/api/harness/")
                  or path.startswith("/api/reindex") or path == "/api/graph"
-                 or path in {"/api/projects/register", "/api/agents/register", "/api/demo", "/api/agent-activity", "/api/agent-activity/settings"})
+                 or path in {"/api/projects/register", "/api/agents/register", "/api/demo", "/api/agent-activity", "/api/agent-activity/settings",
+                              "/api/work-in-progress"})
     if remote and protected:
         if not memory_auth_configured():
             return JSONResponse({"ok": False, "error": "Configura autenticación de memoria antes de exponer la API"},
@@ -2751,7 +2752,8 @@ _HTTP_MCP_TOOLS.extend(TOPIC_TOOLS)
 def _http_mcp_tools() -> list[dict]:
     from .project_tools import PROJECT_NOTE_TOOL
     from ..core.pr_triage import BRANCH_TRIAGE_TOOL
-    tools = [*_HTTP_MCP_TOOLS, PROJECT_NOTE_TOOL, BRANCH_TRIAGE_TOOL]
+    from ..core.work_in_progress import WORK_IN_PROGRESS_TOOL
+    tools = [*_HTTP_MCP_TOOLS, PROJECT_NOTE_TOOL, BRANCH_TRIAGE_TOOL, WORK_IN_PROGRESS_TOOL]
     tools.append({"name": "memory_operation_status",
                   "description": "Consulta una operación que pudo continuar tras un timeout.",
                   "inputSchema": {"type": "object", "properties": {
@@ -2763,7 +2765,7 @@ def _http_mcp_tools() -> list[dict]:
                                  "description": "Clave idempotente para reintentos"})
     profile = os.environ.get("GRAPHTYN_HTTP_TOOL_PROFILE", "full").lower()
     if profile == "intent":
-        return [tool for tool in tools if tool["name"] in {"graph_query_intent", "graph_validate_answer", "graph_branch_triage", "project_doctor", "memory_context", "memory_project_context", "memory_project_note", "memory_agent_context", "memory_agent_status", "memory_agent_publish", "memory_agent_revoke", "memory_agent_update", "memory_status", "memory_evidence_status", "memory_operation_status", "memory_entities", "memory_entity", "memory_topics", "memory_topic", "memory_message_window", "memory_topic_update", "memory_node", "memory_relation_candidates", "memory_relation_review", "memory_topics_enrich"}]
+        return [tool for tool in tools if tool["name"] in {"graph_query_intent", "graph_validate_answer", "graph_branch_triage", "graph_work_in_progress", "project_doctor", "memory_context", "memory_project_context", "memory_project_note", "memory_agent_context", "memory_agent_status", "memory_agent_publish", "memory_agent_revoke", "memory_agent_update", "memory_status", "memory_evidence_status", "memory_operation_status", "memory_entities", "memory_entity", "memory_topics", "memory_topic", "memory_message_window", "memory_topic_update", "memory_node", "memory_relation_candidates", "memory_relation_review", "memory_topics_enrich"}]
     if profile == "memory":
         return [tool for tool in tools if tool["name"] in {"graph_query_intent", "project_doctor"} or tool["name"].startswith("memory_")]
     return tools
@@ -3066,9 +3068,10 @@ def _execute_http_graph_tool(name: str, args: dict, root: Path) -> dict | JSONRe
             apply_decisions(graph, root), str(args.get("answer") or ""),
             args.get("claims"), project_root=root,
         )
-    if name == "graph_branch_triage":
+    if name in {"graph_branch_triage", "graph_work_in_progress"}:
         from ..core.pr_triage import branch_triage_tool
-        return branch_triage_tool(root, graph, args)
+        from ..core.work_in_progress import work_in_progress_tool
+        return (branch_triage_tool if name == "graph_branch_triage" else work_in_progress_tool)(root, graph, args)
     if name == "graph_analyze_change":
         return analyze_change(graph, str(args.get("request") or ""),
                               max(6, min(40, int(args.get("limit") or 18))))

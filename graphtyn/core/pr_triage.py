@@ -21,7 +21,12 @@ _CONSUMER_LABELS = {"llama", "usa", "referencia", "implementa", "hereda", "crea"
 
 def _base_ranges(root: Path, merge_base: str, branch: str) -> dict[str, list[tuple[int, int]]]:
     """Changed ranges per file, on the merge-base side of the diff."""
-    diff = _git(root, "diff", "--no-ext-diff", "--no-color", "--unified=0", merge_base, branch)
+    return diff_ranges(root, merge_base, branch)
+
+
+def diff_ranges(root: Path, *revisions: str) -> dict[str, list[tuple[int, int]]]:
+    """Changed ranges per file on the old side of ``git diff <revisions>``; with one revision, the working tree."""
+    diff = _git(root, "diff", "--no-ext-diff", "--no-color", "--unified=0", *revisions)
     ranges: dict[str, list[tuple[int, int]]] = {}
     current = None
     for line in diff.stdout.splitlines():
@@ -39,15 +44,11 @@ def _base_ranges(root: Path, merge_base: str, branch: str) -> dict[str, list[tup
     return ranges
 
 
-def branch_changes(root: Path, graph: dict[str, Any], base: str, branch: str) -> dict[str, Any]:
-    merge_base = _git(root, "merge-base", base, branch)
-    if merge_base.returncode != 0 or not merge_base.stdout.strip():
-        return {"branch": branch, "error": f"no se pudo calcular merge-base con {base}"}
-    merge_base_sha = merge_base.stdout.strip()
-    ranges = _base_ranges(root, merge_base_sha, branch)
+def symbols_in_ranges(graph: dict[str, Any], ranges: dict[str, list[tuple[int, int]]]) -> dict[str, dict[str, Any]]:
+    """The narrowest indexed symbol around each changed range, by node id."""
     by_file: dict[str, list[dict[str, Any]]] = {}
     for node in graph.get("nodes", []):
-        if node.get("file") and node.get("line") and node.get("kind") not in {"file", "module"}:
+        if node.get("file") and node.get("line") and node.get("kind") not in {"file", "module"} and node["file"] in ranges:
             by_file.setdefault(str(node["file"]), []).append(node)
     symbols: dict[str, dict[str, Any]] = {}
     for path, spans in ranges.items():
@@ -57,6 +58,16 @@ def branch_changes(root: Path, graph: dict[str, Any], base: str, branch: str) ->
             if overlapping:
                 narrowest = min(overlapping, key=lambda node: int(node.get("end_line") or node["line"]) - int(node["line"]))
                 symbols[str(narrowest["id"])] = narrowest
+    return symbols
+
+
+def branch_changes(root: Path, graph: dict[str, Any], base: str, branch: str) -> dict[str, Any]:
+    merge_base = _git(root, "merge-base", base, branch)
+    if merge_base.returncode != 0 or not merge_base.stdout.strip():
+        return {"branch": branch, "error": f"no se pudo calcular merge-base con {base}"}
+    merge_base_sha = merge_base.stdout.strip()
+    ranges = _base_ranges(root, merge_base_sha, branch)
+    symbols = symbols_in_ranges(graph, ranges)
     consumers: dict[str, set[str]] = {}
     for link in graph.get("links", []):
         if str(link.get("label") or "") in _CONSUMER_LABELS and str(link.get("target")) in symbols:

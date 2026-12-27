@@ -3,6 +3,7 @@
 import { state, authHeaders } from './state.js';
 import { applyFilter, clearWebFlow } from './graph.js';
 import { setView } from './controls.js';
+import { watchWorkInProgress, resetWorkForProject } from './work.js';
 
 const POLL_MS = 3000;
 const RIVER_SECONDS = 600;
@@ -247,6 +248,7 @@ export function toggleActivityPanel(force) {
   clearInterval(timer);
   timer = null;
   if (open) { poll(); timer = setInterval(poll, POLL_MS); }
+  watchWorkInProgress(open);
 }
 
 // Las consultas son de cada proyecto: al cambiarlo, el panel no debe seguir mostrando las del anterior.
@@ -255,4 +257,5 @@ export function resetActivityForProject() {
   clearInterval(focusRetry);
   renderRiver(); renderList(); renderDetail();
   if (!panel()?.hidden) poll();
+  resetWorkForProject(!panel()?.hidden);
 }

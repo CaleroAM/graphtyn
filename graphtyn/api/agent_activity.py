@@ -35,6 +35,17 @@ def agent_activity(path: str = Query(..., min_length=1), limit: int = Query(30, 
             "logging": logging_enabled(tracker), "retention_days": RETENTION_DAYS}
 
 
+@router.get("/api/work-in-progress")
+def work_in_progress_view(path: str = Query(..., min_length=1)):
+    """Who is touching what in the project's worktrees and recent branches."""
+    root = _project(path)
+    if root is None:
+        return _missing_project()
+    from ..core.work_in_progress import work_in_progress
+    from .main import get_workspace_graph, parser
+    return {"ok": True, **work_in_progress(root, get_workspace_graph(root, parser))}
+
+
 @router.post("/api/agent-activity/settings")
 def agent_activity_settings(payload: dict = Body(...), authorization: str | None = Header(default=None)):
     from .main import _memory_auth

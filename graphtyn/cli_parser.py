@@ -250,6 +250,11 @@ def _add_benchmark_commands(subparsers: argparse._SubParsersAction) -> None:
                        help="Evalúa los PR abiertos con gh; los descarga en refs/graphtyn/pr/<n>")
     prs_p.add_argument("--json", action="store_true", help="Salida JSON en lugar de Markdown")
     prs_p.add_argument("--path", default=".", help="Ruta del proyecto")
+    wip_p = subparsers.add_parser(
+        "wip", help="Quién está tocando qué: worktrees, ramas recientes, cruces y agentes activos")
+    wip_p.add_argument("--base", default=None, help="Rama base; por defecto main o la del remoto")
+    wip_p.add_argument("--json", action="store_true", help="Salida JSON en lugar de Markdown")
+    wip_p.add_argument("--path", default=".", help="Ruta del proyecto")
     for client, label, event in (("claude", "Claude Code", "UserPromptSubmit"), ("codex", "Codex", "UserPromptSubmit"),
                                  ("opencode", "OpenCode", "chat.message"), ("antigravity", "Antigravity", "PreInvocation")):
         context_p = subparsers.add_parser(

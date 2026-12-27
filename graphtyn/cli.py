@@ -784,6 +784,12 @@ def _command_prs(args, root: Path, parser) -> None:
     if any(pair["risk"] == "high" for pair in result["pairs"]):
         raise SystemExit(2)
 
+def _command_wip(args, root: Path, parser) -> None:
+    from .core.work_in_progress import render_markdown, work_in_progress
+    result = work_in_progress(root, get_workspace_graph(root, ASTParser()), base=args.base)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_markdown(result))
+
+
 def _command_claude_context(args, root: Path, parser, client: str = "claude") -> None:
     from .core import prompt_context
     name = f"graphtyn {client}-context"
@@ -1168,6 +1174,7 @@ def main():
         'antigravity-context': _command_antigravity_context,
         'tool-guard': _command_tool_guard,
         'prs': _command_prs,
+        'wip': _command_wip,
         'report': _command_report,
         'global': _command_global,
         'memory': _command_memory,
