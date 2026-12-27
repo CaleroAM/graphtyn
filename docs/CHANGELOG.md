@@ -50,6 +50,14 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- Un almacén ya no cambia de proveedor de embeddings porque un proceso con otro modelo configurado
+  (por ejemplo, el dashboard con `GRAPHTYN_EMBED_MODEL`) escriba un recuerdo. Antes, la búsqueda
+  tomaba el proveedor del vector más reciente, así que un solo recuerdo con Ollama dejaba sin parte
+  vectorial a todos los demás, y si Ollama no respondía ese recuerdo quedaba sin vector. Escrituras
+  y búsquedas usan ahora el proveedor de la mayoría de los vectores; cambiarlo es un `memory reindex`.
+- Una nota de `memory_project_note` que coincide con la pregunta queda por delante de los resúmenes
+  automáticos de sesión con las mismas palabras, y en modo `continuity` el único recuerdo ya no se
+  descarta antes que un segundo mensaje fuente cuando el presupuesto no alcanza.
 - Las conversaciones de OpenClaw que inicia el propio OpenClaw (tareas programadas `[cron:…]`, sus
   avisos de arranque, las finalizaciones de comandos en segundo plano y los avisos `[System]`) ya no
   se copian a la memoria de un proyecto. Un radar programado que mencionaba "ej. study-notes

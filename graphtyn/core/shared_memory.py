@@ -24,7 +24,7 @@ from .secret_redaction import redact_secrets
 from .storage import data_home, project_store_dir
 from .semantic_index import (DIMENSIONS, alias_tokens, hashed_embedding, ollama_embedding,
                              ollama_embeddings, _tokens as semantic_tokens)
-from .memory_retrieval import ranked_message_vector_hits, ranked_vector_hits, semantic_relevance
+from .memory_retrieval import ranked_message_vector_hits, ranked_vector_hits, semantic_relevance, store_provider
 
 MEMORY_KINDS = {"episodic", "decision", "fact", "procedure", "outcome", "correction", "handoff", "profile"}
 MEMORY_SCOPES = {"private", "project", "team"}
@@ -1402,9 +1402,7 @@ class SharedMemoryStore(TopicMemoryMixin):
         match = " OR ".join(f'"{term.replace(chr(34), "")}"' for term in terms)
         lexical_rows: list[sqlite3.Row] = []
         with self._connect() as conn:
-            provider_row = conn.execute(
-                "SELECT provider,dimensions FROM memory_embeddings ORDER BY updated_at DESC LIMIT 1"
-            ).fetchone()
+            provider_row = store_provider(conn, "memory_embeddings")
         provider = str(provider_row["provider"]) if provider_row else "feature-hash-v2"
         dimensions = int(provider_row["dimensions"]) if provider_row else DIMENSIONS
         query_vector = ollama_embedding(query) if provider.startswith("ollama:") else None
@@ -1478,13 +1476,16 @@ class SharedMemoryStore(TopicMemoryMixin):
                               and metadata.get("comparison_evidence") else
                               0.016 if comparison_intent and item.get("status") == "verified"
                               and metadata.get("evidence_type") == "benchmark" else 0.0)
+            # A note an agent left on purpose beats an automatic session summary with the same words.
+            note_bonus = 0.025 if lexical and metadata.get("written_by") == "memory_project_note" else 0.0
             score = (lexical + vector + semantic_bonus + identifier_bonus + branch_bonus
-                     + evidence_bonus - (0.01 if stale_files else 0.0))
+                     + evidence_bonus + note_bonus - (0.01 if stale_files else 0.0))
             item["score"] = round(score, 6)
             item["score_components"] = {"rrf_lexical": round(lexical, 6),
                                         "rrf_vector": round(vector, 6), "branch_bonus": branch_bonus,
                                         "semantic_overlap_bonus": round(semantic_bonus, 6),
                                         "verified_evidence_bonus": evidence_bonus,
+                                        "project_note_bonus": note_bonus,
                                         "vector_similarity": round(vector_scores.get(mid, 0), 4)}
             item["stale"] = bool(stale_files)
             item["stale_files"] = stale_files
@@ -1638,8 +1639,7 @@ class SharedMemoryStore(TopicMemoryMixin):
                     WHERE s.capture_enabled=1 AND m.role IN ('user','assistant'){owner_clause}
                     ORDER BY m.rowid DESC LIMIT ?""", [*owner_params, candidate_limit]).fetchall()
             lexical_rank = {str(row["id"]): index + 1 for index, row in enumerate(lexical_rows)}
-            provider_row = conn.execute("""SELECT provider,dimensions FROM message_embeddings
-                ORDER BY CASE WHEN provider LIKE 'ollama:%' THEN 0 ELSE 1 END,updated_at DESC LIMIT 1""").fetchone()
+            provider_row = store_provider(conn, "message_embeddings")
             provider = str(provider_row["provider"]) if provider_row else "feature-hash-v2"
             dimensions = int(provider_row["dimensions"]) if provider_row else DIMENSIONS
             query_vector = ollama_embedding(query) if provider.startswith("ollama:") else hashed_embedding(query, dimensions)
@@ -1991,6 +1991,10 @@ class SharedMemoryStore(TopicMemoryMixin):
         for field in ("topics", "memories"):
             while len(result[field]) > 1 and encoded_tokens(result) + 20 > budget:
                 result[field].pop()
+        if mode == "continuity":
+            # One distilled memory outweighs a second matching message.
+            while len(result["source_messages"]) > 1 and encoded_tokens(result) + 20 > budget:
+                result["source_messages"].pop()
         # Preserve a matching topic when it competes with a long memory record.
         for field in ("memories", "topics"):
             if result[field] and encoded_tokens(result) + 20 > budget:
@@ -2766,7 +2770,7 @@ class SharedMemoryStore(TopicMemoryMixin):
                                   authorized_agents or []).fetchone()[0]
         embedded = reused = 0
         for memory_id in ids:
-            changed = self._embed_memory(memory_id)
+            changed = self._embed_memory(memory_id, self._provider())
             embedded += int(changed)
             reused += int(not changed)
         message_embedded, message_reused = self._reindex_message_embeddings(message_ids)
@@ -3056,7 +3060,7 @@ class SharedMemoryStore(TopicMemoryMixin):
                 "continuous_capture_active": any(w["active"] for w in [*watchers, *sync_watchers]),
                 "client_capture_hooks": self._client_capture_hooks(),
                 "last_context_retrieval": last_context_retrieval,
-                "embedding_provider": self._provider(), "telemetry_events": telemetry_events,
+                "embedding_provider": self._store_provider(), "telemetry_events": telemetry_events,
                 "topic_enrichment": enrichment,
                 "telemetry": self.telemetry_summary(agent_ids=authorized_agents)}
 
@@ -3568,11 +3572,17 @@ class SharedMemoryStore(TopicMemoryMixin):
                 "signals": signals}
 
     def _provider(self) -> str:
+        """The configured provider; only an explicit re-embed moves a store to it."""
         import os
         model = os.environ.get("GRAPHTYN_EMBED_MODEL", "").strip()
         return f"ollama:{model}:cosine-v1" if model else "feature-hash-v2"
 
-    def _embed_memory(self, memory_id: str) -> bool:
+    def _store_provider(self, table: str = "memory_embeddings") -> str:
+        with self._connect() as conn:
+            row = store_provider(conn, table)
+        return str(row["provider"]) if row else self._provider()
+
+    def _embed_memory(self, memory_id: str, provider: str | None = None) -> bool:
         item = self.get(memory_id, requester_agent=self.get(memory_id, requester_agent=None).get("agent_id"))
         if not item:
             with self._connect() as conn:
@@ -3580,7 +3590,7 @@ class SharedMemoryStore(TopicMemoryMixin):
             item = self._row(row) if row else {}
         if not item:
             return False
-        provider = self._provider()
+        provider = provider or self._store_provider()
         text = " ".join(str(item.get(key) or "") for key in ("kind", "title", "content", "task"))
         text += " " + " ".join(item.get("files", []) + item.get("node_ids", []))
         digest = hashlib.sha256(text.encode()).hexdigest()
@@ -3609,7 +3619,7 @@ class SharedMemoryStore(TopicMemoryMixin):
         if not row:
             return False
         text = self._unprotect(row["content"])
-        provider = self._provider()
+        provider = self._store_provider("message_embeddings")
         digest = hashlib.sha256(text.encode()).hexdigest()
         with self._connect() as conn:
             cached = conn.execute("""SELECT content_sha256 FROM message_embeddings
