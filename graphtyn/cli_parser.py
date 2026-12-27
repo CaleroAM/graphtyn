@@ -67,6 +67,9 @@ def _add_setup_commands(subparsers: argparse._SubParsersAction) -> None:
     tokens_oc.add_argument("--keep-shared-token", action="store_true",
                            help="No revoca el token compartido que usaban los agentes")
     tokens_oc.add_argument("--ssh-config", default=None, help="Archivo SSH alternativo")
+    tokens_oc.add_argument("--graph-tools", default=None, metavar="AGENTES",
+                           help="Agentes (separados por comas) que reciben las herramientas de grafo; "
+                                "'none' las quita a todos. Sin la opción, cada agente conserva lo que tenía")
     memory_policy_oc = openclaw_sub.add_parser(
         "memory-policy", help="Activa o desactiva la memoria de un agente sólo en esta instalación")
     memory_policy_oc.add_argument("--installation", required=True)

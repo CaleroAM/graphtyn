@@ -311,6 +311,12 @@ con el resto de su historia. Solo agrega: no edita ni borra memoria. Un token si
 `writer`. Tras actualizar Graphtyn, vuelve a ejecutar `graphtyn harness openclaw tokens` para que el
 catálogo de cada agente la incluya.
 
+`--graph-tools coordinator[,otro]` da además a esos agentes las herramientas de grafo de solo lectura
+`graph_query_intent`, `graph_work_in_progress` y `graph_branch_triage`, útiles para quien planea o integra
+código. Aceptan `project` con el nombre exacto de un proyecto registrado, y con un token por agente solo
+responden sobre los proyectos que ese token puede leer: una ruta fuera de ellos se rechaza. Sin la opción,
+cada agente conserva lo que tenía; `--graph-tools none` se las quita a todos.
+
 Para endurecer el aislamiento remoto, define credenciales MCP distintas por agente con el campo `agent_id` y limita `projects` al cerebro privado y, cuando aplique, al almacén familiar. `GRAPHTYN_OPENCLAW_REQUIRE_AGENT_TOKEN=1` exige credencial ligada al agente para las herramientas de memoria por agente. Un token administrador compartido no es aislamiento de autorización.
 
 ## Verificación y resolución de problemas

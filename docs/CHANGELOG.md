@@ -7,6 +7,11 @@ compatibles con PEP 440.
 
 ### Añadido
 
+- `graphtyn harness openclaw tokens --graph-tools <agentes>` da a esos agentes de OpenClaw las
+  herramientas de grafo de solo lectura (`graph_query_intent`, `graph_work_in_progress`,
+  `graph_branch_triage`). Sin la opción, cada agente conserva lo que tenía.
+- Las herramientas de grafo del MCP HTTP aceptan `project` con el nombre exacto de un proyecto registrado,
+  como alternativa a `path`.
 - `graphtyn wip`, la herramienta MCP `graph_work_in_progress` (local y HTTP, perfil `intent`) y la
   sección **Trabajo en curso** del panel Actividad del dashboard muestran quién está tocando qué:
   cada worktree con su rama, lo que confirmó frente a la base y lo que aún no, los símbolos que toca,
@@ -56,6 +61,10 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- **Seguridad:** con un token por agente o limitado a proyectos, las herramientas de grafo del MCP HTTP
+  aceptaban cualquier `path` del host, así que el token podía indexar y leer cualquier carpeta (el
+  `toolFilter` de OpenClaw solo filtra del lado del cliente). Ahora solo responden sobre los proyectos
+  que ese token puede leer. El token de MCP general y las peticiones locales no cambian.
 - Un almacén ya no cambia de proveedor de embeddings porque un proceso con otro modelo configurado
   (por ejemplo, el dashboard con `GRAPHTYN_EMBED_MODEL`) escriba un recuerdo. Antes, la búsqueda
   tomaba el proveedor del vector más reciente, así que un solo recuerdo con Ollama dejaba sin parte
