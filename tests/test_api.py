@@ -1159,7 +1159,7 @@ def test_graph_tools_with_an_agent_token_reach_only_its_projects(tmp_path, monke
         root.mkdir()
         (root / "app.py").write_text("def handler():\n    return 1\n", encoding="utf-8")
     monkeypatch.setenv("GRAPHTYN_MEMORY_TOKENS", json.dumps({
-        "ada": {"role": "reader", "agent_id": "openclaw/coordinator", "projects": [str(project)]}}))
+        "agent-token": {"role": "reader", "agent_id": "openclaw/coordinator", "projects": [str(project)]}}))
     api_main.INDEX_STORE.mkdir(parents=True, exist_ok=True)
     (api_main.INDEX_STORE / "registered_projects.json").write_text(json.dumps([
         {"id": "tour", "name": "MuseumTours", "path": str(project), "space_type": "project"},
@@ -1167,7 +1167,7 @@ def test_graph_tools_with_an_agent_token_reach_only_its_projects(tmp_path, monke
 
     def call(arguments, name="graph_work_in_progress"):
         response = api_main.mcp_http({"jsonrpc": "2.0", "id": 31, "method": "tools/call",
-                                      "params": {"name": name, "arguments": arguments}}, authorization="Bearer ada")
+                                      "params": {"name": name, "arguments": arguments}}, authorization="Bearer agent-token")
         return json.loads(response.body)
 
     by_name = call({"project": "MuseumTours"})
@@ -1176,7 +1176,7 @@ def test_graph_tools_with_an_agent_token_reach_only_its_projects(tmp_path, monke
     denied_path = call({"path": str(outside), "request": "handler"}, "graph_query_intent")
     unknown = call({"project": "NoExiste"})
     schema = {tool["name"]: tool for tool in json.loads(api_main.mcp_http(
-        {"jsonrpc": "2.0", "id": 32, "method": "tools/list"}, authorization="Bearer ada").body)["result"]["tools"]}
+        {"jsonrpc": "2.0", "id": 32, "method": "tools/list"}, authorization="Bearer agent-token").body)["result"]["tools"]}
 
     assert "isError" not in by_name["result"] and json.loads(by_name["result"]["content"][0]["text"])["base"]
     assert "isError" not in by_path["result"]

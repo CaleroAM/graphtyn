@@ -311,7 +311,7 @@ con el resto de su historia. Solo agrega: no edita ni borra memoria. Un token si
 `writer`. Tras actualizar Graphtyn, vuelve a ejecutar `graphtyn harness openclaw tokens` para que el
 catálogo de cada agente la incluya.
 
-`--graph-tools coordinator[,otro]` da además a esos agentes las herramientas de grafo de solo lectura
+`--graph-tools <agente>[,<agente>]` da además a esos agentes las herramientas de grafo de solo lectura
 `graph_query_intent`, `graph_work_in_progress` y `graph_branch_triage`, útiles para quien planea o integra
 código. Aceptan `project` con el nombre exacto de un proyecto registrado, y con un token por agente solo
 responden sobre los proyectos que ese token puede leer: una ruta fuera de ellos se rechaza. Sin la opción,

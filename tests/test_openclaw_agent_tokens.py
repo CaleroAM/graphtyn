@@ -155,7 +155,7 @@ def test_a_project_registered_later_is_readable_without_a_new_token(tmp_path, mo
 
 def test_graph_tools_go_only_to_the_chosen_agents_and_survive_a_plain_rerun():
     config = {"mcp": {"servers": {"graphtyn": {"url": "http://h/mcp"}}}, "agents": {"entries": {}}}
-    tokens = {"coordinator": "t-n", "writer": "t-c"}
+    tokens = {"coordinator": "t-c1", "writer": "t-w"}
 
     chosen = per_agent.per_agent_config(config, "http://h/mcp", tokens, {"coordinator"})
     rerun = per_agent.per_agent_config(chosen, "http://h/mcp", tokens)
