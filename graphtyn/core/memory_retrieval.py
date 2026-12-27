@@ -8,6 +8,19 @@ import sqlite3
 from typing import Any
 
 
+def store_provider(conn: sqlite3.Connection, table: str) -> sqlite3.Row | None:
+    """The provider and dimensions most of the store's vectors use; on a tie, the latest written.
+
+    A store keeps the provider it was built with: a process with another embedding model configured
+    must not switch it by writing one vector, because search compares vectors of one provider only.
+    Changing it is an explicit full re-embed.
+    """
+    if table not in {"memory_embeddings", "message_embeddings"}:
+        raise ValueError(table)
+    return conn.execute(f"""SELECT provider,dimensions,COUNT(*) AS vectors FROM {table}
+        GROUP BY provider,dimensions ORDER BY vectors DESC, MAX(updated_at) DESC LIMIT 1""").fetchone()
+
+
 def semantic_relevance(query_terms: set[str], text_terms: set[str],
                        identifier_terms: list[str]) -> tuple[int, float, float]:
     """Score shared language and exact identifier evidence for RRF ranking."""

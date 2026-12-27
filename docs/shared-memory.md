@@ -323,7 +323,10 @@ cuando haga falta. Los mensajes con `origin=evaluation`, `origin=bootstrap` o
 derivados de una recuperación no compiten como evidencia histórica.
 
 `graphtyn memory reindex --path .` actualiza tanto los embeddings de recuerdos
-como los de mensajes. Si el almacén usa cifrado, Graphtyn no conserva índices de
+como los de mensajes. Cada almacén conserva el proveedor de embeddings con el que
+se construyó (el que tiene la mayoría de sus vectores): un proceso con otro
+`GRAPHTYN_EMBED_MODEL` escribe con ese mismo proveedor y no lo cambia. Para pasar
+el almacén al modelo configurado, ejecuta `memory reindex` con esa variable. Si el almacén usa cifrado, Graphtyn no conserva índices de
 texto ni vectores de mensajes y usa una búsqueda acotada sobre el contenido
 descifrado durante la consulta.
 
