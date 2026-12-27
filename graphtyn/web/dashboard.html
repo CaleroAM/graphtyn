@@ -382,6 +382,8 @@
       <input type="checkbox" id="activity-logging" onchange="setActivityLogging(this.checked)" checked> Registrar consultas de agentes
     </label>
     <p class="activity-note" id="activity-logging-note"></p>
+    <div class="help-section work-heading"><span>Trabajo en curso</span><button class="btn-link" type="button" onclick="loadWorkInProgress()">Actualizar</button></div>
+    <div id="work-in-progress" aria-live="polite"></div>
     <div class="help-section">Últimos 10 minutos</div>
     <div id="activity-river"></div>
     <div id="activity-detail" class="activity-detail" hidden></div>

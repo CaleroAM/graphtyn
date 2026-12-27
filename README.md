@@ -158,6 +158,9 @@ graphtyn explain processCommand --path .
 # Triage several branches or open PRs: conflicts, coupling and merge order
 graphtyn prs --base main --github --path .
 
+# Who is touching what: worktrees, recent branches, overlaps and active agents
+graphtyn wip --path .
+
 # Persistent artifacts
 graphtyn report --path . --output GRAPHTYN_REPORT.md
 graphtyn export-html --path . --output graph.html

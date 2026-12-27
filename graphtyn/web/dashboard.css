@@ -399,6 +399,10 @@ body.right-collapsed .activity-panel { right:14px; }
 .river-dot.selected { background:#f472b6; box-shadow:0 0 6px #f472b6; }
 .river-axis { display:flex; justify-content:space-between; margin-left:76px; color:#475569; font-size:9px; }
 .activity-list { display:flex; flex-direction:column; gap:5px; }
+.work-heading { display:flex; justify-content:space-between; align-items:center; }
+.work-item { display:flex; flex-direction:column; gap:2px; padding:6px 8px; background:#0b1220; border:1px solid #1e293b; border-radius:6px; }
+.work-overlap.high { border-left-color:#f87171; }
+.work-overlap.medium { border-left-color:#fbbf24; }
 .activity-item { display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; padding:6px 8px; background:#0b1220; border:1px solid #1e293b; border-radius:6px; color:inherit; font:inherit; cursor:pointer; }
 .activity-item:hover { border-color:#334155; }
 .activity-item.selected { border-color:#38bdf8; }
