@@ -46,10 +46,16 @@ function render(data) {
       <span class="activity-why">${esc((pair.shared_symbols.length ? pair.shared_symbols : pair.shared_files).slice(0, 6).join(', '))}${pair.both_uncommitted.length ? ' · ambos sin confirmar' : ''}</span></li>`).join('');
   const agents = (data.active_agents || []).map(agent =>
     `<li><b>${esc(agent.agent_id)}</b> <span class="activity-meta">${esc(ago(agent.last_activity_at))}</span><span class="activity-why">${esc(agent.task)}</span></li>`).join('');
+  const agentList = agents ? `<div class="help-section">Agentes activos (24 h)</div><ul class="activity-entities">${agents}</ul>` : '';
+  if (data.git_repository === false) {
+    // Sin git no hay ramas que comparar: decir "nada se cruza" sería falso.
+    el.innerHTML = `<p class="activity-note">${esc(data.note)}</p>${agentList}`;
+    return;
+  }
   el.innerHTML = `
     ${overlaps ? `<ul class="activity-entities">${overlaps}</ul>` : '<p class="activity-note">Nada se cruza ahora.</p>'}
     <div class="activity-list">${(data.work || []).map(renderItem).join('') || `<p class="activity-note">Sin cambios abiertos frente a <code>${esc(data.base)}</code>.</p>`}</div>
-    ${agents ? `<div class="help-section">Agentes activos (24 h)</div><ul class="activity-entities">${agents}</ul>` : ''}
+    ${agentList}
     <p class="activity-note">${esc(data.note)}</p>`;
 }
 

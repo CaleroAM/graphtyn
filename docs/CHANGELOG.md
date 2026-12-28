@@ -61,6 +61,10 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- `graph_work_in_progress`, `graph_branch_triage`, `graphtyn wip` y la sección **Trabajo en curso** del
+  dashboard avisan cuando el proyecto no es un repositorio git (`git_repository: false`). Antes
+  respondían «sin ramas ni trabajo en curso», y un agente podía tomar eso como permiso para asignar
+  trabajo sin choques cuando en realidad git no podía decir nada.
 - Por HTTP, las herramientas de memoria (`memory_message_window`, `memory_topics`, `memory_status`, …)
   aceptan `project` con el nombre de un proyecto registrado, como las de grafo. Antes solo tomaban
   `path` o el proyecto del servidor, así que un agente que recibía IDs de mensaje de

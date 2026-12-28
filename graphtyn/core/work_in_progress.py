@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from .impact import _git
-from .pr_triage import _base_ranges, active_branches, default_base, diff_ranges, symbols_in_ranges
+from .pr_triage import (NOT_A_REPOSITORY, _base_ranges, active_branches, default_base, diff_ranges,
+                        is_git_repository, symbols_in_ranges)
 
 ACTIVE_HOURS = 24
 
@@ -133,6 +134,10 @@ def work_in_progress(root: str | Path, graph: dict[str, Any], *, base: str | Non
                      hours: int = ACTIVE_HOURS) -> dict[str, Any]:
     """Open work per worktree and recent branch, the overlaps between them, and recently active agents."""
     root = Path(root).resolve()
+    if not is_git_repository(root):
+        # An empty list here would read as "nothing in progress"; say instead that git can't tell.
+        return {"git_repository": False, "base": None, "work": [], "overlaps": [],
+                "active_agents": _recent_agents(root, hours), "note": NOT_A_REPOSITORY}
     base = base or default_base(root)
     items, seen = [], set()
     for tree in worktrees(root):
@@ -150,7 +155,8 @@ def work_in_progress(root: str | Path, graph: dict[str, Any], *, base: str | Non
                 items.append(item)
     overlaps = _overlaps(items, graph)
     public = [{key: value for key, value in item.items() if not key.startswith("_")} for item in items]
-    return {"base": base, "work": sorted(public, key=lambda item: -(item["last_change_at"] or 0)),
+    return {"git_repository": True, "base": base,
+            "work": sorted(public, key=lambda item: -(item["last_change_at"] or 0)),
             "overlaps": overlaps, "active_agents": _recent_agents(root, hours),
             "note": ("Orientativo: nada se bloquea. Los símbolos se ubican sobre la revisión indexada. "
                      "Las sesiones de agentes dicen quién estuvo activo, no qué worktree edita.")}
@@ -162,6 +168,8 @@ def work_in_progress_tool(root: Path, graph: dict[str, Any], args: dict[str, Any
 
 
 def render_markdown(result: dict[str, Any]) -> str:
+    if not result.get("git_repository", True):
+        return f"# Trabajo en curso\n\n{result['note']}\n"
     lines = [f"# Trabajo en curso frente a `{result['base']}`", ""]
     if not result["work"]:
         lines.append("Sin cambios abiertos en worktrees ni ramas recientes.")

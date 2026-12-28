@@ -1178,7 +1178,7 @@ def test_graph_tools_with_an_agent_token_reach_only_its_projects(tmp_path, monke
     schema = {tool["name"]: tool for tool in json.loads(api_main.mcp_http(
         {"jsonrpc": "2.0", "id": 32, "method": "tools/list"}, authorization="Bearer agent-token").body)["result"]["tools"]}
 
-    assert "isError" not in by_name["result"] and json.loads(by_name["result"]["content"][0]["text"])["base"]
+    assert "isError" not in by_name["result"] and "work" in json.loads(by_name["result"]["content"][0]["text"])
     assert "isError" not in by_path["result"]
     for refused in (denied_name, denied_path):
         assert refused["result"]["isError"] is True
