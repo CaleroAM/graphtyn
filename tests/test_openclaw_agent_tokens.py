@@ -151,3 +151,21 @@ def test_a_project_registered_later_is_readable_without_a_new_token(tmp_path, mo
     assert str(later.resolve()) in api_main._memory_principal("Bearer " + issued["writer"])["projects"]
     # A token issued with a fixed list keeps it.
     assert api_main._memory_principal("Bearer fixed")["projects"] == [str(code)]
+
+
+def test_graph_tools_go_only_to_the_chosen_agents_and_survive_a_plain_rerun():
+    config = {"mcp": {"servers": {"graphtyn": {"url": "http://h/mcp"}}}, "agents": {"entries": {}}}
+    tokens = {"coordinator": "t-c1", "writer": "t-w"}
+
+    chosen = per_agent.per_agent_config(config, "http://h/mcp", tokens, {"coordinator"})
+    rerun = per_agent.per_agent_config(chosen, "http://h/mcp", tokens)
+    cleared = per_agent.per_agent_config(rerun, "http://h/mcp", tokens, set())
+
+    def tools(result, agent):
+        return result["mcp"]["servers"][f"graphtyn-{agent}"]["toolFilter"]["include"]
+
+    assert set(per_agent.GRAPH_TOOLS) <= set(tools(chosen, "coordinator"))
+    assert not set(per_agent.GRAPH_TOOLS) & set(tools(chosen, "writer"))
+    assert tools(rerun, "coordinator") == tools(chosen, "coordinator") and per_agent.graph_agents_now(rerun) == {"coordinator"}
+    assert per_agent.graph_agents_now(cleared) == set()
+    assert tools(cleared, "writer") == per_agent.TOOL_FILTER["include"]

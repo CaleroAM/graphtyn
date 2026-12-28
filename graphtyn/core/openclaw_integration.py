@@ -333,7 +333,7 @@ def write_openclaw_config(discovered: dict[str, Any], replacement: dict[str, Any
 
 
 def configure_per_agent_mcp(installation_id: str, tokens_file: Path, *, mcp_url: str | None = None,
-                            keep_shared_token: bool = False) -> dict[str, Any]:
+                            keep_shared_token: bool = False, graph_agents: set[str] | None = None) -> dict[str, Any]:
     """Give every agent of a registered installation its own bound Graphtyn MCP server.
 
     The new tokens are written first and the shared token is revoked only after
@@ -352,15 +352,20 @@ def configure_per_agent_mcp(installation_id: str, tokens_file: Path, *, mcp_url:
         raise ValueError("indica --mcp-url: una URL HTTP(S) de Graphtyn que termine en /mcp")
     registered = {row["id"]: row for row in installation.get("agents") or []}
     agents = [{**registered.get(row["id"], {}), "id": row["id"]} for row in _agent_entries(config)]
+    unknown = sorted((graph_agents or set()) - {agent["id"] for agent in agents})
+    if unknown:
+        raise ValueError(f"--graph-tools nombra agentes que no existen: {', '.join(unknown)}")
     previous = per_agent.shared_token(config)
     tokens = per_agent.ensure_agent_tokens(tokens_file, installation_id, agents)
-    written = write_openclaw_config(installation, per_agent.per_agent_config(config, url, tokens))
+    replacement = per_agent.per_agent_config(config, url, tokens, graph_agents)
+    written = write_openclaw_config(installation, replacement)
     if not written["ok"]:
         return {"ok": False, "reason": written["reason"]}
     revoked = not keep_shared_token and per_agent.revoke_shared(tokens_file, previous)
     projects = per_agent._read_tokens(tokens_file)
     return {"ok": True, "url": url, "backup": written["backup"],
             "servers": {agent: per_agent.server_name(agent) for agent in tokens},
+            "graph_tools": sorted(per_agent.graph_agents_now(replacement)),
             "projects": {agent: len(per_agent.token_projects(projects[token])) for agent, token in tokens.items()},
             "revoked_shared_token": per_agent.fingerprint(previous) if revoked else None,
             "note": "Las herramientas de cada agente pasan a llamarse graphtyn-<agente>__<herramienta>; "

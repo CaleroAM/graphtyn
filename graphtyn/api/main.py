@@ -2750,15 +2750,17 @@ _HTTP_MCP_TOOLS = [
 _HTTP_MCP_TOOLS.extend(TOPIC_TOOLS)
 
 def _http_mcp_tools() -> list[dict]:
-    from .project_tools import PROJECT_NOTE_TOOL
+    from .project_tools import PROJECT_ARGUMENT, PROJECT_NOTE_TOOL
     from ..core.pr_triage import BRANCH_TRIAGE_TOOL
     from ..core.work_in_progress import WORK_IN_PROGRESS_TOOL
-    tools = [*_HTTP_MCP_TOOLS, PROJECT_NOTE_TOOL, BRANCH_TRIAGE_TOOL, WORK_IN_PROGRESS_TOOL]
+    tools = json.loads(json.dumps([*_HTTP_MCP_TOOLS, PROJECT_NOTE_TOOL, BRANCH_TRIAGE_TOOL, WORK_IN_PROGRESS_TOOL]))
     tools.append({"name": "memory_operation_status",
                   "description": "Consulta una operación que pudo continuar tras un timeout.",
                   "inputSchema": {"type": "object", "properties": {
                       "operation_id": {"type": "string"}}, "required": ["operation_id"]}})
     for tool in tools:
+        if tool["name"].startswith("graph_"):
+            tool["inputSchema"].setdefault("properties", {}).setdefault("project", PROJECT_ARGUMENT)
         if tool["name"].startswith("memory_") and tool["name"] != "memory_operation_status":
             tool["inputSchema"].setdefault("properties", {}).setdefault(
                 "operation_id", {"type": "string",
@@ -3120,19 +3122,23 @@ def _dispatch_http_mcp_tool(
         args.get("path") or ""
     ).strip():
         return _mcp_protocol_error(req_id, -32602, f"{name} requiere una ruta explícita")
-    root = Path(args.get("path") or os.environ.get(
-        "GRAPHTYN_MCP_PATH", str(DEFAULT_MASTER_DIR)
-    )).resolve()
+    default = os.environ.get("GRAPHTYN_MCP_PATH", str(DEFAULT_MASTER_DIR))
+    if not (str(name or "").startswith("memory_") or name == "project_doctor"):
+        from .project_tools import graph_root
+        scoped = bool(scoped_principal and (scoped_principal.get("projects") or scoped_principal.get("agent_id")))
+        root, failure = graph_root(args, authorization, scoped, default)
+        if failure:
+            return failure
+        data = _execute_http_graph_tool(name, args, root)
+        return data if isinstance(data, JSONResponse) else _mcp_tool_response(req_id, data)
+    root = Path(args.get("path") or default).resolve()
     if not root.is_dir():
         return _mcp_protocol_error(req_id, -32602, "Ruta de proyecto inválida")
-    if str(name or "").startswith("memory_") or name == "project_doctor":
-        denied = _authorize_http_memory_tool(name, args, root, authorization, scoped_principal)
-        if denied:
-            return denied
-        data, is_error = _execute_http_memory_tool(name, args, root)
-        return _mcp_tool_response(req_id, data, is_error=is_error)
-    data = _execute_http_graph_tool(name, args, root)
-    return data if isinstance(data, JSONResponse) else _mcp_tool_response(req_id, data)
+    denied = _authorize_http_memory_tool(name, args, root, authorization, scoped_principal)
+    if denied:
+        return denied
+    data, is_error = _execute_http_memory_tool(name, args, root)
+    return _mcp_tool_response(req_id, data, is_error=is_error)
 
 
 @app.post("/mcp")
