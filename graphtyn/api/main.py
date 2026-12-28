@@ -2759,8 +2759,9 @@ def _http_mcp_tools() -> list[dict]:
                   "inputSchema": {"type": "object", "properties": {
                       "operation_id": {"type": "string"}}, "required": ["operation_id"]}})
     for tool in tools:
-        if tool["name"].startswith("graph_"):
-            tool["inputSchema"].setdefault("properties", {}).setdefault("project", PROJECT_ARGUMENT)
+        properties = tool["inputSchema"].setdefault("properties", {})
+        if tool["name"].startswith("graph_") or "path" in properties:
+            properties.setdefault("project", PROJECT_ARGUMENT)
         if tool["name"].startswith("memory_") and tool["name"] != "memory_operation_status":
             tool["inputSchema"].setdefault("properties", {}).setdefault(
                 "operation_id", {"type": "string",
@@ -3119,21 +3120,19 @@ def _dispatch_http_mcp_tool(
     if name in _HTTP_AGENT_TOOLS:
         return _http_agent_tool(req_id, name, args, authorization)
     if name in {"memory_status", "memory_evidence_status", "project_doctor"} and not str(
-        args.get("path") or ""
+        args.get("path") or args.get("project") or ""
     ).strip():
-        return _mcp_protocol_error(req_id, -32602, f"{name} requiere una ruta explícita")
-    default = os.environ.get("GRAPHTYN_MCP_PATH", str(DEFAULT_MASTER_DIR))
-    if not (str(name or "").startswith("memory_") or name == "project_doctor"):
-        from .project_tools import graph_root
-        scoped = bool(scoped_principal and (scoped_principal.get("projects") or scoped_principal.get("agent_id")))
-        root, failure = graph_root(args, authorization, scoped, default)
-        if failure:
-            return failure
+        return _mcp_protocol_error(req_id, -32602, f"{name} requiere una ruta o un proyecto explícito")
+    from .project_tools import graph_root
+    # Memory tools take ``project`` too: an agent knows the project's name, not its path on the host.
+    graph = not (str(name or "").startswith("memory_") or name == "project_doctor")
+    scoped = graph and bool(scoped_principal and (scoped_principal.get("projects") or scoped_principal.get("agent_id")))
+    root, failure = graph_root(args, authorization, scoped, os.environ.get("GRAPHTYN_MCP_PATH", str(DEFAULT_MASTER_DIR)))
+    if failure:
+        return failure
+    if graph:
         data = _execute_http_graph_tool(name, args, root)
         return data if isinstance(data, JSONResponse) else _mcp_tool_response(req_id, data)
-    root = Path(args.get("path") or default).resolve()
-    if not root.is_dir():
-        return _mcp_protocol_error(req_id, -32602, "Ruta de proyecto inválida")
     denied = _authorize_http_memory_tool(name, args, root, authorization, scoped_principal)
     if denied:
         return denied

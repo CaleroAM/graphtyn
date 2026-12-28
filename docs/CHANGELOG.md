@@ -61,6 +61,12 @@ compatibles con PEP 440.
 
 ### Corregido
 
+- Por HTTP, las herramientas de memoria (`memory_message_window`, `memory_topics`, `memory_status`, …)
+  aceptan `project` con el nombre de un proyecto registrado, como las de grafo. Antes solo tomaban
+  `path` o el proyecto del servidor, así que un agente que recibía IDs de mensaje de
+  `memory_project_context` no podía abrir su ventana: la buscaba en otro almacén y respondía
+  «mensaje inexistente o no accesible». Un nombre desconocido devuelve los proyectos que el token
+  puede leer, y un proyecto fuera del token se rechaza como antes.
 - El grafo del dashboard ya no carga fuera de cuadro: el lienzo nace con el tamaño de su contenedor
   (antes tomaba el de la ventana y centraba la vista bajo la barra derecha), se encuadra solo
   mientras la simulación se asienta y vuelve a encuadrarse al cambiar la ventana, plegar una barra o
