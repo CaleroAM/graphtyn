@@ -317,6 +317,10 @@ código. Aceptan `project` con el nombre exacto de un proyecto registrado, y con
 responden sobre los proyectos que ese token puede leer: una ruta fuera de ellos se rechaza. Sin la opción,
 cada agente conserva lo que tenía; `--graph-tools none` se las quita a todos.
 
+Las herramientas de memoria que piden `path`, como `memory_message_window` para abrir un mensaje que
+citó `memory_project_context`, también aceptan `project`: el agente usa el mismo nombre de proyecto
+en las dos llamadas, sin conocer rutas del host.
+
 Para endurecer el aislamiento remoto, define credenciales MCP distintas por agente con el campo `agent_id` y limita `projects` al cerebro privado y, cuando aplique, al almacén familiar. `GRAPHTYN_OPENCLAW_REQUIRE_AGENT_TOKEN=1` exige credencial ligada al agente para las herramientas de memoria por agente. Un token administrador compartido no es aislamiento de autorización.
 
 ## Verificación y resolución de problemas

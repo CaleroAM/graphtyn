@@ -1185,3 +1185,41 @@ def test_graph_tools_with_an_agent_token_reach_only_its_projects(tmp_path, monke
         assert "no permite este proyecto" in json.loads(refused["result"]["content"][0]["text"])["error"]
     assert [item["name"] for item in json.loads(unknown["result"]["content"][0]["text"])["available_projects"]] == ["MuseumTours"]
     assert "project" in schema["graph_query_intent"]["inputSchema"]["properties"]
+
+
+def test_memory_tools_take_the_project_name_an_agent_knows(tmp_path, monkeypatch):
+    # An agent gets message IDs from memory_project_context by project name; it does not know the
+    # project's path on the host, so the follow-up message window must accept the same name.
+    _client(tmp_path, monkeypatch)
+    monkeypatch.delenv("GRAPHTYN_MCP_TOKEN", raising=False)
+    project, outside = tmp_path / "tour", tmp_path / "ajeno"
+    for root in (project, outside):
+        root.mkdir()
+    monkeypatch.setenv("GRAPHTYN_MEMORY_TOKENS", json.dumps({
+        "agent-token": {"role": "reader", "agent_id": "openclaw/coordinator", "projects": [str(project)]}}))
+    api_main.INDEX_STORE.mkdir(parents=True, exist_ok=True)
+    (api_main.INDEX_STORE / "registered_projects.json").write_text(json.dumps([
+        {"id": "tour", "name": "MuseumTours", "path": str(project), "space_type": "project"},
+        {"id": "ajeno", "name": "Ajeno", "path": str(outside), "space_type": "project"}]), encoding="utf-8")
+    store = SharedMemoryStore(project)
+    session = store.start_session("openclaw/coordinator", "Plan por fases", capture_enabled=True)
+    message = store.append_message(session["id"], "assistant", "Propongo repartir la fase 1 por carpetas.")
+
+    def call(arguments):
+        response = api_main.mcp_http({"jsonrpc": "2.0", "id": 41, "method": "tools/call",
+                                      "params": {"name": "memory_message_window", "arguments": arguments}},
+                                     authorization="Bearer agent-token")
+        return json.loads(response.body)
+
+    found = call({"project": "MuseumTours", "message_id": message["id"]})
+    other = call({"project": "Ajeno", "message_id": message["id"]})
+    unknown = call({"project": "NoExiste", "message_id": message["id"]})
+    schema = {tool["name"]: tool for tool in json.loads(api_main.mcp_http(
+        {"jsonrpc": "2.0", "id": 42, "method": "tools/list"}, authorization="Bearer agent-token").body)["result"]["tools"]}
+
+    assert "isError" not in found["result"]
+    assert "repartir la fase 1" in found["result"]["content"][0]["text"]
+    assert "result" not in other and other["error"]  # otro proyecto: rechazado como antes por ruta
+    assert unknown["result"]["isError"] is True
+    assert [item["name"] for item in json.loads(unknown["result"]["content"][0]["text"])["available_projects"]] == ["MuseumTours"]
+    assert "project" in schema["memory_message_window"]["inputSchema"]["properties"]
