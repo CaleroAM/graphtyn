@@ -570,18 +570,12 @@ export function toggleLeftSidebar() {
       const isCollapsed = document.body.classList.toggle('left-collapsed');
       document.querySelector('aside.left-aside').classList.toggle('collapsed', isCollapsed);
       document.getElementById('btn-toggle-left').textContent = isCollapsed ? '▶' : '◀';
-      if (state.graphInst && typeof state.graphInst.width === 'function') {
-        setTimeout(() => state.graphInst.width(document.getElementById('graph-container').clientWidth), 260);
-      }
     }
 
 export function toggleRightSidebar() {
       const isCollapsed = document.body.classList.toggle('right-collapsed');
       document.querySelector('aside.right-aside').classList.toggle('collapsed', isCollapsed);
       document.getElementById('btn-toggle-right').textContent = isCollapsed ? '◀' : '▶';
-      if (state.graphInst && typeof state.graphInst.width === 'function') {
-        setTimeout(() => state.graphInst.width(document.getElementById('graph-container').clientWidth), 260);
-      }
     }
 
 

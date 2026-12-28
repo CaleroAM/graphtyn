@@ -382,3 +382,17 @@ def test_activity_logging_switch_is_in_the_panel_and_guarded_for_network_access(
     assert "se borran a los ${retentionDays} días" in activity
     assert "setActivityLogging" in (WEB / "dashboard.js").read_text()
     assert '"/api/agent-activity/settings"' in Path(api_main.__file__).read_text()
+
+
+def test_graph_is_sized_from_its_container_and_reframed_until_the_user_moves_it():
+    graph_js = (WEB / "js" / "graph.js").read_text()
+    framing = (WEB / "js" / "framing.js").read_text()
+    # Sin tamaño explícito force-graph usa el de la ventana y centra la vista bajo la barra derecha.
+    assert graph_js.count(".width(width).height(height)") == 2
+    assert "frameNewGraph(state.graphInst)" in graph_js
+    assert "new ResizeObserver(" in framing and "if (!touched) fitGraph(0)" in framing
+    # El zoom del grafo detiene la propagación: la rueda y el arrastre se oyen en captura.
+    assert "'wheel', stopAutoFraming, { capture: true" in framing
+    assert "'pointerdown', stopAutoFraming, { capture: true" in framing
+    assert 'onclick="fitGraph()"' in (WEB / "dashboard.html").read_text()
+    assert "event.key === 'f'" in (WEB / "js" / "help.js").read_text()

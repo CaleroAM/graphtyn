@@ -4,6 +4,7 @@ import { state, authHeaders } from './state.js';
 import { applyFilter, clearWebFlow } from './graph.js';
 import { setView } from './controls.js';
 import { watchWorkInProgress, resetWorkForProject } from './work.js';
+import { stopAutoFraming } from './framing.js';
 
 const POLL_MS = 3000;
 const RIVER_SECONDS = 600;
@@ -143,6 +144,7 @@ function packageNodeIds(query) {
 
 // Al filtrar, la simulación recoloca los nodos durante unos segundos: encuadra hasta que se asienten.
 function zoomWhileSettling(padding) {
+  stopAutoFraming();
   zoomTimers.forEach(clearTimeout);
   zoomTimers = [500, 1500, 3000].map(delay => setTimeout(() => state.graphInst?.zoomToFit?.(400, padding), delay));
 }
@@ -232,19 +234,13 @@ async function poll() {
   }
 }
 
-// El panel reserva su sitio: el lienzo se encoge para que no tape el paquete enfocado.
-function fitGraphToContainer() {
-  // Espera a la transición de 0,25 s del contenedor, igual que los paneles laterales.
-  setTimeout(() => state.graphInst?.width?.(document.getElementById('graph-container').clientWidth), 260);
-}
-
 export function toggleActivityPanel(force) {
   const el = panel();
   if (!el) return;
   const open = typeof force === 'boolean' ? force : el.hidden;
   el.hidden = !open;
+  // El lienzo se encoge para no tapar el paquete enfocado; framing.js sigue su tamaño.
   document.body.classList.toggle('activity-open', open);
-  fitGraphToContainer();
   clearInterval(timer);
   timer = null;
   if (open) { poll(); timer = setInterval(poll, POLL_MS); }

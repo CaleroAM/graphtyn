@@ -61,10 +61,11 @@ compatibles con PEP 440.
 
 ### Corregido
 
-- **Seguridad:** con un token por agente o limitado a proyectos, las herramientas de grafo del MCP HTTP
-  aceptaban cualquier `path` del host, así que el token podía indexar y leer cualquier carpeta (el
-  `toolFilter` de OpenClaw solo filtra del lado del cliente). Ahora solo responden sobre los proyectos
-  que ese token puede leer. El token de MCP general y las peticiones locales no cambian.
+- El grafo del dashboard ya no carga fuera de cuadro: el lienzo nace con el tamaño de su contenedor
+  (antes tomaba el de la ventana y centraba la vista bajo la barra derecha), se encuadra solo
+  mientras la simulación se asienta y vuelve a encuadrarse al cambiar la ventana, plegar una barra o
+  abrir Actividad, hasta que la persona mueve o acerca la vista. **Encuadrar** y la tecla `F`
+  muestran todo el grafo cuando se quiera.
 - Un almacén ya no cambia de proveedor de embeddings porque un proceso con otro modelo configurado
   (por ejemplo, el dashboard con `GRAPHTYN_EMBED_MODEL`) escriba un recuerdo. Antes, la búsqueda
   tomaba el proveedor del vector más reciente, así que un solo recuerdo con Ollama dejaba sin parte
