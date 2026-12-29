@@ -69,3 +69,20 @@ def test_the_dashboard_route_serves_the_work_view(tmp_path, monkeypatch):
 
     assert data["ok"] is True and {item["branch"] for item in data["work"]} == {"rate", "caller", "banner"}
     assert json.dumps(data)  # serialisable for the panel
+
+
+def test_a_folder_without_git_says_so_instead_of_reporting_no_work(tmp_path):
+    from graphtyn.core.pr_triage import branch_triage_tool
+
+    folder = tmp_path / "plan"
+    folder.mkdir()
+    (folder / "CONTEXTO.md").write_text("# Plan\n", encoding="utf-8")
+
+    wip = work_in_progress(folder, {"nodes": [], "links": []})
+    triage = branch_triage_tool(folder, {"nodes": [], "links": []}, {})
+
+    # "no branches, no work" would read as "safe to assign"; without git nothing can be told.
+    assert wip["git_repository"] is False and triage["git_repository"] is False
+    assert "no es un repositorio git" in wip["note"] and "no es un repositorio git" in triage["note"]
+    assert "no es un repositorio git" in render_markdown(wip)
+    assert work_in_progress(_repo(tmp_path), {"nodes": [], "links": []})["git_repository"] is True

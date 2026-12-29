@@ -166,6 +166,15 @@ BRANCH_TRIAGE_TOOL = {
 }
 
 
+NOT_A_REPOSITORY = ("Este proyecto no es un repositorio git: no hay ramas ni worktrees que revisar. "
+                    "Esto no prueba que no haya trabajo en curso; pregunta a su responsable o inicializa el repo.")
+
+
+def is_git_repository(root: Path) -> bool:
+    """Whether ``root`` lies inside a git work tree; without one, "no branches" means nothing."""
+    return _git(root, "rev-parse", "--is-inside-work-tree").stdout.strip() == "true"
+
+
 def default_base(root: Path) -> str:
     """The remote's main branch when known, else ``main`` or ``master``."""
     remote = _git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").stdout.strip()
@@ -220,6 +229,8 @@ def compact(result: dict[str, Any], max_symbols: int = 8) -> dict[str, Any]:
 def branch_triage_tool(root: Path, graph: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     """Run ``graph_branch_triage`` for an MCP request."""
     root = Path(root).resolve()
+    if not is_git_repository(root):
+        return {"git_repository": False, "branches": [], "pairs": [], "merge_order": [], "note": NOT_A_REPOSITORY}
     base = str(args.get("base") or "").strip() or default_base(root)
     branches = [str(item) for item in (args.get("branches") or []) if str(item).strip()][:12]
     branches = branches or active_branches(root, base)
