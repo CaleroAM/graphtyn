@@ -49,6 +49,15 @@ compatibles con PEP 440.
   de programación y la apaga cuando el proyecto lleva un rato sin agentes. Pensado para un
   temporizador; solo detiene los watchers que él mismo arrancó. Linux.
 
+### Cambiado
+
+- Los colores del dashboard salen de una paleta de variables CSS en `:root` (`--accent`,
+  `--text-muted`, `--line`…). Cada color principal se escribe una sola vez, así que se puede ajustar
+  el tema en un solo lugar. `dashboard.html` ya no lleva estilos sueltos: usa clases con nombre, y
+  solo deja `display:none` en los elementos que el JavaScript muestra u oculta. El aspecto es el
+  mismo, con una excepción: al plegar la barra derecha, el panel de radio de impacto ahora se pega
+  al borde, como los botones flotantes. La regla ya existía, pero el estilo suelto la anulaba.
+
 ### Seguridad
 
 - La memoria ya no guarda credenciales que el filtro no reconocía: claves con prefijo de proveedor

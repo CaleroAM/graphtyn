@@ -19,32 +19,32 @@
   <!-- ===== LEFT SIDEBAR ===== -->
   <aside class="left-aside">
     <div class="brand">
-      <svg class="svg-ico" style="width:16px;height:16px;" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 9l10-5v10l-10 5V11zM2 17l10 5 10-5"/></svg>
+      <svg class="svg-ico svg-ico-lg" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 9l10-5v10l-10 5V11zM2 17l10 5 10-5"/></svg>
       Graphtyn
     </div>
     <div class="section-label">PROYECTOS REGISTRADOS</div>
     <div class="project-list project-registry-list" id="project-list">
-      <div style="color:#475569;font-size:11px;">Cargando...</div>
+      <div class="loading-note">Cargando...</div>
     </div>
     <div class="registry-heading brain-section-label">
       <div class="section-label">CEREBROS REGISTRADOS</div>
       <button class="registry-add" type="button" onclick="openBrainRegister()" title="Registrar cerebro">+</button>
     </div>
     <div class="project-list brain-registry-list" id="brain-list">
-      <div style="color:#475569;font-size:11px;">Cargando...</div>
+      <div class="loading-note">Cargando...</div>
     </div>
     <div class="registry-heading legacy-brain-heading">
       <div class="section-label">ARCHIVOS HISTÓRICOS</div>
     </div>
     <div class="project-list legacy-brain-registry-list" id="legacy-brain-list">
-      <div style="color:#475569;font-size:10px;">Cargando...</div>
+      <div class="loading-note small">Cargando...</div>
     </div>
   </aside>
 
   <!-- ===== RIGHT SIDEBAR: COMUNIDADES ===== -->
   <aside class="right-aside">
     <div class="comm-header">
-      <div class="section-label" style="margin:0;" title="Agrupación por carpeta. Desmarca una comunidad para ocultar sus nodos.">COMUNIDADES</div>
+      <div class="section-label m-0" title="Agrupación por carpeta. Desmarca una comunidad para ocultar sus nodos.">COMUNIDADES</div>
       <label class="comm-select-all">
         <span>Todo</span>
         <span class="chk-wrap">
@@ -54,7 +54,7 @@
       </label>
     </div>
     <div class="community-list" id="community-list">
-      <div style="color:#475569;font-size:11px;">Cargando...</div>
+      <div class="loading-note">Cargando...</div>
     </div>
   </aside>
 
@@ -80,13 +80,13 @@
       <!-- History dropdown -->
       <div class="dd-wrap" id="dd-hist">
         <button class="mode-btn" id="btn-hist" onclick="toggleDD('dd-hist');loadHistoryUI()">Historial IA ▾</button>
-        <div class="dd-panel" style="width:320px;max-height:360px;overflow-y:auto;">
-          <div class="section-label" style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="dd-panel history-panel">
+          <div class="section-label row-between">
             <span>Línea de Tiempo de IA</span>
-            <span style="font-size:9px;color:#64748b;">SQLite Local</span>
+            <span class="meta-tag">SQLite Local</span>
           </div>
-          <div id="hist-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
-            <div style="font-size:11px;color:#64748b;">Cargando historial...</div>
+          <div class="stack-6" id="hist-list">
+            <div class="muted-note">Cargando historial...</div>
           </div>
         </div>
       </div>
@@ -146,7 +146,7 @@
               <span>Rutas / Endpoints</span>
               <label class="chk-wrap"><input type="checkbox" id="f-route" checked onchange="applyFilter()"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label>
             </div>
-            <hr style="border:none;border-top:1px solid #1e293b;margin:6px 0;">
+            <hr class="divider">
             <div class="section-label">Flujo Web / Framework</div>
             <div class="relation-filter-grid">
               <label><input type="checkbox" class="f-relation" value="invoca ruta" checked onchange="applyFilter()"> Frontend → ruta</label>
@@ -155,7 +155,7 @@
               <label><input type="checkbox" class="f-relation" value="crea" checked onchange="applyFilter()"> Persistencia</label>
               <label><input type="checkbox" class="f-relation" value="despacha evento" checked onchange="applyFilter()"> Eventos</label>
             </div>
-            <div class="section-label" style="margin-top:8px;">Evidencia / Procedencia</div>
+            <div class="section-label mt-8">Evidencia / Procedencia</div>
             <div class="relation-filter-grid">
               <label><input type="checkbox" class="f-relation" value="sustentada por" checked onchange="applyFilter()"> Sustentada por</label>
               <label><input type="checkbox" class="f-relation" value="resulta de" checked onchange="applyFilter()"> Resulta de ejecución</label>
@@ -167,14 +167,14 @@
               <label><input type="checkbox" class="f-relation" value="depende de" checked onchange="applyFilter()"> Depende de</label>
               <label><input type="checkbox" class="f-relation" value="invalida" checked onchange="applyFilter()"> Invalida</label>
             </div>
-            <button class="btn-link" id="reset-web-flow" style="display:none;padding:5px 0;" onclick="clearWebFlow()">Restablecer grafo completo</button>
-            <hr style="border:none;border-top:1px solid #1e293b;margin:6px 0;">
+            <button class="btn-link" id="reset-web-flow" style="display:none;" onclick="clearWebFlow()">Restablecer grafo completo</button>
+            <hr class="divider">
             <div class="filter-row">
-              <span>Min conexiones: <strong id="deg-val" style="color:#38bdf8;">0</strong></span>
+              <span>Min conexiones: <strong class="accent-value" id="deg-val">0</strong></span>
             </div>
-            <input type="range" id="f-deg" min="0" max="20" value="0" style="width:100%;"
+            <input class="full-width" type="range" id="f-deg" min="0" max="20" value="0"
               oninput="document.getElementById('deg-val').textContent=this.value;applyFilter();">
-            <div class="filter-row" style="margin-top:4px;">
+            <div class="filter-row mt-4">
               <span>Ocultar aislados</span>
               <label class="chk-wrap"><input type="checkbox" id="f-isolated" onchange="applyFilter()"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label>
             </div>
@@ -192,7 +192,7 @@
           <div class="filter-section">
             <div class="settings-heading"><strong>Diseño del grafo</strong><span>No modifica el índice</span></div>
             <label class="section-label">Paleta de Color</label>
-            <select id="palette-sel" style="background:#1a2234;border:1px solid #2d3748;color:#f8fafc;padding:5px 8px;border-radius:5px;font-size:11px;width:100%;" onchange="changePalette()">
+            <select class="select-inp" id="palette-sel" onchange="changePalette()">
               <option value="obsidian" selected>Obsidian Dark</option>
               <option value="cyberpunk">Neon Cyberpunk</option>
               <option value="dracula">Dracula Synthwave</option>
@@ -205,12 +205,12 @@
               <option value="custom">Personalizada</option>
             </select>
             <label class="section-label">Estilo de Enlaces</label>
-            <select id="link-style-sel" style="background:#1a2234;border:1px solid #2d3748;color:#f8fafc;padding:5px 8px;border-radius:5px;font-size:11px;width:100%;" onchange="updateLinkStyles()">
+            <select class="select-inp" id="link-style-sel" onchange="updateLinkStyles()">
               <option value="solid" selected>Línea Sólida (Recta)</option>
               <option value="dashed">Línea Punteada / Segmentada (3D)</option>
               <option value="curved">Línea Curva</option>
             </select>
-            <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+            <div class="stack-6">
               <div class="filter-row">
                 <span>Animación de Partículas</span>
                 <label class="chk-wrap"><input type="checkbox" id="chk-particles" checked onchange="updateLinkStyles()"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label>
@@ -219,33 +219,33 @@
                 <span>Flechas Direccionales</span>
                 <label class="chk-wrap"><input type="checkbox" id="chk-arrows" checked onchange="updateLinkStyles()"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label>
               </div>
-              <label class="section-label" style="margin-top:8px;">Estilo del Grafo</label>
-              <select id="style-sel" style="background:#1a2234;border:1px solid #2d3748;color:#f8fafc;padding:5px 8px;border-radius:5px;font-size:11px;width:100%;" onchange="changeGraphStyle()">
+              <label class="section-label mt-8">Estilo del Grafo</label>
+              <select class="select-inp" id="style-sel" onchange="changeGraphStyle()">
                 <option value="standard" selected>Estándar</option>
                 <option value="neural">Neuronal (tejido orgánico)</option>
                 <option value="holo">Holográfico (halo proyectado)</option>
               </select>
-              <label class="section-label" style="margin-top:8px;">Forma de Nodos</label>
-              <select id="shape-sel" style="background:#1a2234;border:1px solid #2d3748;color:#f8fafc;padding:5px 8px;border-radius:5px;font-size:11px;width:100%;" onchange="changeNodeShape()">
+              <label class="section-label mt-8">Forma de Nodos</label>
+              <select class="select-inp" id="shape-sel" onchange="changeNodeShape()">
                 <option value="circles" selected>Círculos · Esferas</option>
                 <option value="squares">Cuadrados · Cubos</option>
               </select>
               <div id="general-style-colors">
-                <label class="section-label" style="margin-top:8px;">Colores (Estilo Neuronal)</label>
+                <label class="section-label mt-8">Colores (Estilo Neuronal)</label>
                 <div class="filter-row">
                   <span>Color de Nodos</span>
-                  <input type="color" id="node-color" value="#ff9ed2" style="background:#1a2234;border:1px solid #2d3748;border-radius:4px;width:34px;height:20px;padding:0;cursor:pointer;" onchange="changeNodeColor()" title="Si eliges un color aquí, deja de usar la paleta">
+                  <input class="color-inp" type="color" id="node-color" value="#ff9ed2" onchange="changeNodeColor()" title="Si eliges un color aquí, deja de usar la paleta">
                 </div>
                 <div class="filter-row">
                   <span>Color de Ráfaga</span>
-                  <input type="color" id="pulse-color" value="#ff5aaf" style="background:#1a2234;border:1px solid #2d3748;border-radius:4px;width:34px;height:20px;padding:0;cursor:pointer;" onchange="changeStyleColors()">
+                  <input class="color-inp" type="color" id="pulse-color" value="#ff5aaf" onchange="changeStyleColors()">
                 </div>
                 <div class="filter-row">
                   <span>Color de Vértices</span>
-                  <input type="color" id="link-color" value="#8c96eb" style="background:#1a2234;border:1px solid #2d3748;border-radius:4px;width:34px;height:20px;padding:0;cursor:pointer;" onchange="changeStyleColors()">
+                  <input class="color-inp" type="color" id="link-color" value="#8c96eb" onchange="changeStyleColors()">
                 </div>
               </div>
-              <label class="section-label" style="margin-top:8px;">Iluminación</label>
+              <label class="section-label mt-8">Iluminación</label>
               <div class="filter-row">
                 <span title="Activa o elimina los halos y la irradiación alrededor de nodos y enlaces">Halos / irradiación</span>
                 <label class="chk-wrap"><input type="checkbox" id="chk-radiance" checked onchange="toggleRadiance(this.checked)"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label>
@@ -259,10 +259,10 @@
                 <label class="chk-wrap"><input type="checkbox" id="chk-organic3d" checked onchange="toggleOrganic3d(this.checked)"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label>
               </div>
               <div id="memory-color-controls" class="memory-color-controls" hidden>
-                <hr style="border:none;border-top:1px solid #1e293b;margin:6px 0;">
+                <hr class="divider">
                 <label class="section-label">Colores de memoria del proyecto</label>
                 <p class="settings-help">Personaliza el núcleo y la burbuja de cada tipo. Sólo afecta a «Memoria del proyecto».</p>
-                <label class="section-label" style="margin-top:5px;">Paleta de memoria</label>
+                <label class="section-label mt-5">Paleta de memoria</label>
                 <select id="memory-palette-sel" class="control-select" onchange="selectMemoryPalette()" aria-label="Paleta de colores de memoria">
                   <option value="obsidian">Obsidian Dark</option>
                   <option value="cyberpunk">Neon Cyberpunk</option>
@@ -287,7 +287,7 @@
                 <div class="filter-row"><span>Burbuja sigue al nodo</span><label class="chk-wrap"><input type="checkbox" id="memory-halo-linked" checked onchange="toggleMemoryHaloLink(this.checked)"><span class="chk-box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></label></div>
                 <div class="memory-color-actions"><button class="btn-link" onclick="resetMemoryColorType()">Restablecer tipo</button><button class="btn-link" onclick="resetMemoryColorSettings()">Restablecer colores de memoria</button></div>
               </div>
-              <hr style="border:none;border-top:1px solid #1e293b;margin:6px 0;">
+              <hr class="divider">
               <label class="section-label">Físicas del Grafo</label>
               <div class="range-head"><span>Repulsión</span><strong id="rep-val">-300</strong></div>
               <input type="range" id="f-repulsion" min="-600" max="-50" value="-300" step="25" oninput="document.getElementById('rep-val').textContent=this.value;updatePhysics();">
@@ -401,12 +401,12 @@
   </div>
 
   <!-- ===== FLOATING BLAST RADIUS PANEL ===== -->
-  <div id="blast-panel" style="position:absolute;bottom:16px;right:276px;z-index:90;background:#111827;border:1px solid #374151;border-radius:10px;padding:12px 14px;width:280px;box-sizing:border-box;box-shadow:0 16px 36px rgba(0,0,0,0.6);display:none;overflow:hidden;">
-    <div style="font-weight:700;font-size:12px;color:#38bdf8;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <span style="display:flex;align-items:center;gap:5px;">Radio de Impacto</span>
-      <button onclick="closeBlastPanel()" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;">✕</button>
+  <div id="blast-panel" style="display:none;">
+    <div class="blast-title">
+      <span class="blast-title-label">Radio de Impacto</span>
+      <button class="blast-close" onclick="closeBlastPanel()">✕</button>
     </div>
-    <div id="blast-content" style="font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere;"></div>
+    <div id="blast-content"></div>
   </div>
 
   <!-- ===== MODAL: First-run welcome ===== -->
@@ -447,7 +447,7 @@
         <button class="btn-action" id="memory-graph-btn" onclick="showSharedMemoryGraph()">Ver evidencia y relaciones</button>
       </div>
       <div class="memory-options">
-        <label>Ruta del agente <input id="memory-agent-ws" class="text-inp" style="width:280px" placeholder="/ruta/al/workspace del agente (IDENTITY.md/SOUL.md)"></label>
+        <label>Ruta del agente <input id="memory-agent-ws" class="text-inp w-280" placeholder="/ruta/al/workspace del agente (IDENTITY.md/SOUL.md)"></label>
         <button class="btn-action" id="memory-agent-link-btn" onclick="linkAgentProfile()" title="Lee IDENTITY.md y SOUL.md del workspace y registra el perfil atribuido al agente">Vincular agente</button>
       </div>
       <section class="memory-import-panel">
@@ -456,7 +456,7 @@
           <input id="memory-import-provider" class="text-inp" list="memory-import-providers"
                  aria-label="Proveedor histórico" placeholder="Proveedor/adaptador">
           <datalist id="memory-import-providers"></datalist>
-          <input id="memory-import-source" class="text-inp" style="min-width:280px" placeholder="Local, docker://, ssh:// o ssh+docker://">
+          <input id="memory-import-source" class="text-inp min-w-280" placeholder="Local, docker://, ssh:// o ssh+docker://">
           <button class="btn-action" onclick="saveHistoricalSource()">Guardar fuente</button>
           <button class="btn-action" onclick="testHistoricalSource()">Probar conexión</button>
           <button class="btn-link" onclick="removeHistoricalSource()">Eliminar</button>
@@ -476,7 +476,7 @@
       <div id="memory-agent-legend" class="memory-agent-legend" aria-label="Colores de agentes"></div>
       <div class="memory-layout">
         <section><div class="section-label">RESULTADOS ATRIBUIDOS</div><div id="memory-results" class="memory-results" aria-live="polite"></div></section>
-        <section><div class="section-label" style="display:flex;justify-content:space-between;align-items:center;"><span>SESIONES DEL PROYECTO</span><span id="memory-sessions-count" style="color:#64748b;font-size:9px;"></span></div><div class="memory-session-toolbar"><input id="memory-session-query" class="text-inp" placeholder="Buscar sesión, agente o identificador" onkeydown="if(event.key==='Enter') searchMemorySessions()"><button class="btn-link" onclick="searchMemorySessions()">Buscar</button></div><div id="memory-sessions" class="memory-sessions"></div><button id="memory-sessions-more" class="btn-link" data-offset="" hidden onclick="loadMoreMemorySessions()">Cargar más sesiones</button></section>
+        <section><div class="section-label row-between"><span>SESIONES DEL PROYECTO</span><span class="meta-tag" id="memory-sessions-count"></span></div><div class="memory-session-toolbar"><input id="memory-session-query" class="text-inp" placeholder="Buscar sesión, agente o identificador" onkeydown="if(event.key==='Enter') searchMemorySessions()"><button class="btn-link" onclick="searchMemorySessions()">Buscar</button></div><div id="memory-sessions" class="memory-sessions"></div><button id="memory-sessions-more" class="btn-link" data-offset="" hidden onclick="loadMoreMemorySessions()">Cargar más sesiones</button></section>
       </div>
     </div>
   </div>
@@ -485,15 +485,15 @@
   <div class="modal-bg" id="modal-welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="modal-box welcome-modal">
       <div class="modal-hdr"><span id="welcome-title">Bienvenido a Graphtyn</span></div>
-      <div style="display:flex;flex-direction:column;gap:12px;color:#cbd5e1;font-size:13px;line-height:1.55;">
-        <p style="margin:0;">Tu mapa de código y memoria compartida ya está listo para comenzar.</p>
-        <div style="background:#0d1117;border:1px solid #1e293b;border-left:3px solid #38bdf8;border-radius:7px;padding:12px;">
-          <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748b;margin-bottom:5px;">El dashboard de Graphtyn corre en</div>
-          <strong id="welcome-dashboard-url" style="color:#38bdf8;font-family:monospace;font-size:15px;">http://127.0.0.1:9210</strong>
+      <div class="welcome-body">
+        <p class="m-0">Tu mapa de código y memoria compartida ya está listo para comenzar.</p>
+        <div class="callout">
+          <div class="callout-label">El dashboard de Graphtyn corre en</div>
+          <strong class="callout-url" id="welcome-dashboard-url">http://127.0.0.1:9210</strong>
         </div>
-        <p style="margin:0;color:#94a3b8;">Selecciona o registra un proyecto, reindexa su contenido y explora el grafo. Si aún no quieres usar tu código, abre la tienda de ejemplo. Pulsa <kbd>?</kbd> en cualquier momento para ver la ayuda. Este mensaje sólo aparece la primera vez en este navegador.</p>
+        <p class="welcome-hint">Selecciona o registra un proyecto, reindexa su contenido y explora el grafo. Si aún no quieres usar tu código, abre la tienda de ejemplo. Pulsa <kbd>?</kbd> en cualquier momento para ver la ayuda. Este mensaje sólo aparece la primera vez en este navegador.</p>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
+      <div class="modal-actions spaced">
         <button class="btn-action" id="welcome-demo" onclick="closeWelcome();startDemo(this)">Probar con un proyecto de ejemplo</button>
         <button class="btn-action btn-primary" id="welcome-start" onclick="closeWelcome()">Comenzar</button>
       </div>
@@ -507,7 +507,7 @@
         Registrar Proyecto
         <button class="modal-close" onclick="closeRegister()">✕</button>
       </div>
-      <div style="font-size:11px;color:#64748b;margin-bottom:10px;">Selecciona el modo de registro:</div>
+      <div class="muted-note mb-10">Selecciona el modo de registro:</div>
       <div class="card-grid">
         <div class="reg-card sel" id="mc-single" onclick="selMode('single_folder')">
           <div class="icon">-</div><div>Carpeta Única</div>
@@ -519,15 +519,15 @@
           <div class="icon">-</div><div>Cerebro de agentes</div>
         </div>
       </div>
-      <div style="font-size:11px;color:#64748b;margin-bottom:5px;">Ruta del proyecto:</div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input class="text-inp" id="reg-path" placeholder="/home/…/mi-proyecto" style="flex:1;">
-        <button class="btn-action" style="white-space:nowrap;" onclick="document.getElementById('dir-picker').click()">
+      <div class="muted-note mb-5">Ruta del proyecto:</div>
+      <div class="inline-row">
+        <input class="text-inp grow" id="reg-path" placeholder="/home/…/mi-proyecto">
+        <button class="btn-action nowrap" onclick="document.getElementById('dir-picker').click()">
           Seleccionar...
         </button>
         <input type="file" id="dir-picker" webkitdirectory directory multiple style="display:none;" onchange="onFolderPicked(event)">
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <div class="modal-actions">
         <button class="btn-action" onclick="closeRegister()">Cancelar</button>
         <button class="btn-action btn-primary" onclick="submitRegister()">Registrar e Indexar</button>
       </div>
@@ -537,13 +537,13 @@
   <div class="modal-bg" id="modal-agent-reg">
     <div class="modal-box">
       <div class="modal-hdr">Registrar cerebro <button class="modal-close" onclick="closeAgentRegister()">✕</button></div>
-      <div class="settings-help" style="margin-bottom:10px;">Un cerebro es un espacio de memoria. Sus agentes se muestran dentro del cerebro y en la topología.</div>
+      <div class="settings-help mb-10">Un cerebro es un espacio de memoria. Sus agentes se muestran dentro del cerebro y en la topología.</div>
       <label class="section-label">Nombre visible</label>
       <input class="text-inp" id="agent-reg-name" placeholder="Cerebro de Ada">
-      <label class="section-label" style="margin-top:10px;">Ruta del cerebro</label>
+      <label class="section-label mt-10">Ruta del cerebro</label>
       <input class="text-inp" id="agent-reg-path" placeholder="/ruta/al/cerebro">
-      <div id="agent-reg-status" class="settings-help" style="margin-top:8px;"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <div id="agent-reg-status" class="settings-help mt-8"></div>
+      <div class="modal-actions">
         <button class="btn-action" onclick="closeAgentRegister()">Cancelar</button>
         <button class="btn-action btn-primary" onclick="submitBrainRegister()">Guardar cerebro</button>
       </div>
@@ -575,7 +575,7 @@
       </dl>
       <div class="help-section">Actividad de agentes</div>
       <p class="help-intro">El botón <strong>Actividad</strong> lista lo que Claude, Codex u otros clientes preguntan a Graphtyn en este proyecto, qué recibieron y por qué entró cada entidad. «Ver en el grafo» deja sólo ese paquete; «Seguir en vivo» lo hace con cada consulta nueva.</p>
-      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;">
+      <div class="modal-actions split">
         <button class="btn-action" onclick="startDemo(this)">Probar con un proyecto de ejemplo</button>
         <button class="btn-action btn-primary" onclick="closeHelp()">Entendido</button>
       </div>
@@ -584,26 +584,26 @@
 
   <!-- ===== MODAL: Tutorial ===== -->
   <div class="modal-bg" id="modal-tutorial">
-    <div class="modal-box" style="width:520px;">
+    <div class="modal-box wide">
       <div class="modal-hdr">
         Tutorial — Conexión IA (Local vs Cloud)
         <button class="modal-close" onclick="closeTutorial()">✕</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;color:#cbd5e1;">
-        <div style="background:#0d1117;border:1px solid #1e293b;border-left:3px solid #38bdf8;border-radius:6px;padding:10px;">
-          <div style="font-weight:700;color:#38bdf8;margin-bottom:6px;">IA Local — $0 / Privacidad total</div>
-          <div>1. Instala Ollama: <code style="background:#1a2234;padding:2px 5px;border-radius:3px;">curl -fsSL https://ollama.com/install.sh | sh</code></div>
-          <div style="margin-top:4px;">2. Descarga el modelo: <code style="background:#1a2234;padding:2px 5px;border-radius:3px;">ollama run qwen2.5-coder</code></div>
-          <div style="margin-top:4px;">3. Graphtyn se conecta automáticamente a <code style="color:#10b981;">http://localhost:11434</code></div>
+      <div class="ai-help">
+        <div class="callout compact">
+          <div class="callout-title">IA Local — $0 / Privacidad total</div>
+          <div>1. Instala Ollama: <code class="chip-code">curl -fsSL https://ollama.com/install.sh | sh</code></div>
+          <div class="mt-4">2. Descarga el modelo: <code class="chip-code">ollama run qwen2.5-coder</code></div>
+          <div class="mt-4">3. Graphtyn se conecta automáticamente a <code class="ok-code">http://localhost:11434</code></div>
         </div>
-        <div style="background:#0d1117;border:1px solid #1e293b;border-left:3px solid #f59e0b;border-radius:6px;padding:10px;">
-          <div style="font-weight:700;color:#f59e0b;margin-bottom:6px;">IA Cloud — Gemini / Claude / OpenAI</div>
+        <div class="callout compact warn">
+          <div class="callout-title">IA Cloud — Gemini / Claude / OpenAI</div>
           <div>Declara la variable de entorno antes de iniciar Graphtyn:</div>
-          <div style="background:#1a2234;padding:6px 8px;border-radius:4px;font-family:monospace;margin-top:4px;">export GEMINI_API_KEY="AIzaSy..."</div>
-          <div style="margin-top:4px;">O añade las llaves en el archivo <code style="background:#1a2234;padding:2px 5px;border-radius:3px;">.env</code> (ver <strong>.env.example</strong>)</div>
+          <div class="code-line">export GEMINI_API_KEY="AIzaSy..."</div>
+          <div class="mt-4">O añade las llaves en el archivo <code class="chip-code">.env</code> (ver <strong>.env.example</strong>)</div>
         </div>
       </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+      <div class="modal-actions single">
         <button class="btn-action btn-primary" onclick="closeTutorial()">Entendido</button>
       </div>
     </div>
