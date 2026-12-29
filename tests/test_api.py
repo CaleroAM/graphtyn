@@ -589,9 +589,10 @@ def test_dashboard_assets_served(tmp_path, monkeypatch):
     assert "Graphtyn" in html.text
     assert "/dashboard.css" in html.text and "/dashboard.js" in html.text
     assert 'id="btn-openclaw"' in html.text and "OpenClaw" in html.text
-    assert 'id="blast-content"' in html.text and "overflow-wrap:anywhere" in html.text
+    assert 'id="blast-content"' in html.text
     css = client.get("/dashboard.css")
     assert css.status_code == 200
+    assert re.search(r"#blast-content \{[^}]*overflow-wrap:anywhere", css.text)
     assert "graph-container" in css.text
     js = client.get("/dashboard.js")
     assert js.status_code == 200

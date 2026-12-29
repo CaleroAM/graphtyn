@@ -396,3 +396,14 @@ def test_graph_is_sized_from_its_container_and_reframed_until_the_user_moves_it(
     assert "'pointerdown', stopAutoFraming, { capture: true" in framing
     assert 'onclick="fitGraph()"' in (WEB / "dashboard.html").read_text()
     assert "event.key === 'f'" in (WEB / "js" / "help.js").read_text()
+
+
+def test_dashboard_colors_come_from_the_palette_and_markup_has_no_loose_styles():
+    html = (WEB / "dashboard.html").read_text(encoding="utf-8")
+    css = (WEB / "dashboard.css").read_text(encoding="utf-8")
+    # Only the visibility toggles the JavaScript flips stay inline.
+    assert set(re.findall(r'style="([^"]*)"', html)) <= {"display:none;"}
+    root = css[css.index(":root {"):css.index("}", css.index(":root {"))]
+    for color in ("#38bdf8", "#94a3b8", "#64748b", "#1e293b", "#e2e8f0", "#0b1220", "#1a2234", "#111827"):
+        # Each main color is written once, in :root, so a theme change touches one line.
+        assert color in root and css.lower().count(color) == 1, color
